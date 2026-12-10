@@ -4,13 +4,14 @@ class PlantSim{
   constructor(){Object.assign(this,{run:true,hz:30,spH:200,spT:5,
     mixFault:false,humLow:false,burner:false,fanFault:false,door:false,jam:false,defrost:false,
     t:0,prog:.35,lote:42,tm:26,ft:36,fh:80,h:[180,200,190],z:[11,8,5.2],tin:92,tout:17,hot:false,
-    cajas:1280,rech:14,film:72,packAcc:0,aire:6.2})}
+    cajas:1280,rech:14,film:72,packAcc:0,aire:6.2,silo:68})}
   step(dt){
     this.t+=dt;const n=(k=.08)=>(Math.random()-.5)*k,lag=(v,tg,tau)=>v+(tg-v)*(1-Math.exp(-dt/tau));
     const move=this.run&&!this.jam;                      // la línea avanza
     // 1 mezclado (por lotes)
     const mixOn=this.run&&!this.mixFault;
     if(mixOn){this.prog+=dt/240;if(this.prog>=1){this.prog=0;this.lote++}}
+    if(mixOn){this.silo-=dt*.012;if(this.silo<15)this.silo=95}
     this.tm=lag(this.tm,mixOn?26.5:24,60)+n(.05);
     // 2 fermentación
     this.ft=lag(this.ft,this.run?36:28,80)+n(.05);this.fh=lag(this.fh,this.humLow?57:this.run?80:65,50)+n(.2);
@@ -40,10 +41,10 @@ class PlantSim{
     const fans=this.run?(this.fanFault?2:3):0;
     return{ts:Date.now(),v:2,run:this.run,mueve:d.move,alarma:al.some(c=>c<600),hz:d.move?r(this.hz):0,
       proc:{
-        mez:{st:st(this.mixFault,d.mixOn),rpm:d.mixOn?85:0,tm:r(this.tm),lote:this.lote,prog:r(this.prog,2),kg:120},
+        mez:{st:st(this.mixFault,d.mixOn),rpm:d.mixOn?85:0,tm:r(this.tm),lote:this.lote,prog:r(this.prog,2),kg:120,amp:d.mixOn?r(13.5+this.prog*4):0,silo:Math.round(this.silo)},
         fer:{st:st(this.humLow,this.run),t:r(this.ft),hr:r(this.fh,0),spt:36,sphr:80,min:45},
         hor:{st:st(has(301,302),this.run),z:this.h.map(x=>r(x,0)),sp:this.spH,q:[this.run,this.run&&!this.burner,this.run],gas:r(this.run?(this.burner?11.5:17.8):0)},
-        tun:{st:st(has(401,402,403),d.move),z:this.z.map(x=>r(x)),sp:this.spT,tin:r(this.tin),tout:r(this.tout),lim:25,comp:d.comp,fan:[this.run,this.run&&!this.fanFault,this.run],puerta:this.door,desh:this.defrost,mmin:r(d.mmin,2),res:r(d.res)},
+        tun:{st:st(has(401,402,403),d.move),z:this.z.map(x=>r(x)),sp:this.spT,tin:r(this.tin),tout:r(this.tout),lim:25,comp:d.comp,fan:[this.run,this.run&&!this.fanFault,this.run],puerta:this.door,desh:this.defrost,mmin:r(d.mmin,2),res:r(d.res),ps:r(d.comp?1.9+this.z[2]*.04:4.6,2)},
         env:{st:st(this.jam,d.move),ppm:Math.round(d.ppm),cajas:this.cajas,rech:this.rech,film:Math.round(this.film)}
       },
       serv:{kw:r((d.mixOn?7.5:0)+(this.run?6:0)+(d.comp?11:0)+fans*.75+(d.move?3+1.5*this.hz/60:0)),aire:r(this.aire,2),pzh:Math.round(d.ppm*60)},
