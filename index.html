@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Túnel de enfriamiento en vivo</title>
+<meta name="claude:search" content="Pantalla SCADA web de demostración de un túnel de enfriamiento de alimentos, en español y japonés. Muestra el mímico con tres zonas, ventiladores, cinta transportadora, unidad de frío, temperaturas de producto, alarmas y tendencias. Recibe datos en vivo por MQTT desde un panel de PLC simulado o funciona con simulación local. Solo lectura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: pantalla de supervisión de sala de control; exacta y sobria
+   IDEA: el SCADA de un túnel de enfriamiento, visto desde el celular del jefe de planta
+   PICTURE: el túnel en corte: tres zonas con evaporador y ventilador, el producto que entra caliente y sale frío
+   COLOUR and TYPE: fondo carbón, verde marcha, ámbar espera, rojo falla, cian para valores; producto de naranja a azul según su temperatura; IBM Plex Sans y Mono, Noto Sans JP
+   LAYOUT: cabecera con estado, barra de alarma, pestañas, mímico a todo el ancho, KPIs y tablas debajo */
+:root{color-scheme:dark;--bg:#0d1217;--panel:#151c24;--panel2:#1c2530;--line:#2e3a48;--ink:#e1e8ef;--mute:#8696a8;--run:#2fd475;--wait:#f0b429;--alarm:#ff4d4f;--val:#56d4ea;--acc:#3f8fd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:600;line-height:1.15}h2{font-size:15px;letter-spacing:.02em}
+.mono{font-family:"IBM Plex Mono","Noto Sans JP",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}.small{font-size:13px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.pn>header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 12px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.pn>.b{padding:12px}
+button,input{font:500 14px "IBM Plex Sans","Noto Sans JP",sans-serif}button{min-height:44px;border-radius:4px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 14px;cursor:pointer}
+a{color:var(--val)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--val);outline-offset:2px}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--mute);font-size:13px;background:var(--panel2)}
+.fig{position:relative;min-height:280px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 10px;padding-inline-start:8.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-7.5em;color:var(--mute)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hdr{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between;padding:8px max(1.5vw,10px);background:var(--panel2);border-bottom:1px solid var(--line)}
+.hdr h1{font-size:clamp(15px,1.7vw,19px);letter-spacing:.03em}
+.hdr .r{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.lamp{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap}
+.lamp i{width:12px;height:12px;border-radius:50%;background:#56626f}
+.lamp.run i{background:var(--run)}.lamp.wait i{background:var(--wait)}.lamp.alarm i{background:var(--alarm);animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.25}}
+.lang button{min-height:32px;padding:0 10px;font-size:13px}.lang button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.abar{display:flex;gap:12px;align-items:center;padding:6px max(1.5vw,10px);font-size:14px;font-weight:600;border-bottom:1px solid var(--line);background:#101820;color:var(--mute);min-height:34px}
+.abar.on{background:var(--alarm);color:#fff}.abar.on b{animation:bl 1s steps(2) infinite}
+.nav{display:flex;gap:4px;padding:6px max(1.5vw,10px) 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.nav a{flex:none;min-height:40px;display:flex;align-items:center;padding:0 16px;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;background:var(--panel)}
+.nav a[aria-current=page]{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:10px max(1.5vw,10px) 14px;max-width:1500px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.foot{display:flex;flex-wrap:wrap;gap:4px 22px;padding:6px max(1.5vw,10px);border-top:1px solid var(--line);background:var(--panel2);font-size:13px;color:var(--mute)}
+</style>
+<div class="hdr">
+ <h1 data-t="title"></h1>
+ <div class="r">
+  <span class="lamp" id="runLamp"><i></i><span id="runTxt"></span></span>
+  <span class="lamp" id="srcLamp"><i></i><span id="srcTxt"></span></span>
+  <span class="mono" id="clock">--:--:--</span>
+  <span class="lamp mute" data-t="readonly"></span>
+  <span class="lang"><button data-lang="es">ES</button> <button data-lang="ja">日本語</button></span>
+ </div>
+</div>
+<div class="abar" id="abar"><b>●</b><span id="abarTxt"></span></div>
+<nav class="nav"><a href="#general" data-t="navGen"></a><a href="#tendencias" data-t="navTr"></a><a href="#alarmas" data-t="navAl"></a><a href="#sistema" data-t="navSys"></a></nav>
+<main>
+
+<style>
+#mim{display:block;width:100%;min-width:900px;height:auto;background:#0a0f14}
+#mim text{font-family:"IBM Plex Sans","Noto Sans JP",sans-serif;fill:var(--ink);font-size:12.5px}
+#mim .m{fill:var(--mute)}#mim .v{font-family:"IBM Plex Mono",monospace;font-weight:600;fill:var(--val)}
+#mim .wall{fill:#111a22;stroke:#93a3b5;stroke-width:3}
+#mim .hd{fill:#56626f}#mim .zn.run .hd{fill:#1e9a55}#mim .zn.wait .hd{fill:#b98412}#mim .zn.alarm .hd{fill:var(--alarm);animation:bl 1s steps(2) infinite}
+#mim .evap{stroke:#7fb7d6;stroke-width:24;stroke-dasharray:3 6}
+#mim .fanc{fill:#1a232d;stroke:#aab8c7;stroke-width:2}#mim .blade{fill:#aab8c7}
+#mim .zn.run .blades{animation:sp .9s linear infinite}#mim .zn.alarm .blade{fill:var(--alarm)}
+@keyframes sp{to{transform:rotate(360deg)}}
+#mim .belt{fill:#1a232d;stroke:#5a6877;stroke-width:1.5}
+#mim .rol{stroke:#5a6877;stroke-width:5;stroke-dasharray:2 15;stroke-linecap:round}
+#mim .pipe{fill:none;stroke:#3f8fd6;stroke-width:3}#mim .pipe.off{stroke:#46525f}
+#mim .bx{fill:#121a22;stroke:var(--line);stroke-width:1.5}
+#mim .lp{fill:#3a4653;stroke:#0a0f14}#mim .lp.run{fill:var(--run)}#mim .lp.wait{fill:var(--wait)}#mim .lp.alarm{fill:var(--alarm);animation:bl 1s steps(2) infinite}
+#mim .mot{fill:#26313d;stroke:#aab8c7;stroke-width:1.5}#mim .mot.run{fill:#1e9a55}
+#mim .door{stroke:#93a3b5;stroke-width:5;transition:transform .5s}#mim .door.open{stroke:var(--alarm);transform:rotate(-55deg)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mute);padding:8px 12px;border-top:1px solid var(--line)}
+.leg i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.leg .gr{width:60px;background:linear-gradient(90deg,#f08c3a,#4fa3e0)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}
+.kpi .v{font-size:clamp(26px,3vw,36px);font-weight:600;line-height:1.1;color:var(--val)}.kpi .v.bad{color:var(--alarm)}
+td.t{white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:13px}
+tr.act td{color:#ffb3b4}tr.act td:nth-child(3){color:var(--alarm);font-weight:600}
+</style>
+<section class="view" data-view="general">
+ <div class="pn">
+  <header><h2 data-t="mimic"></h2><span class="small mute" data-t="mimicHint"></span></header>
+  <div class="scroll"><svg id="mim" viewBox="0 44 1200 366" role="img"></svg></div>
+  <div class="leg"><span><i style="--c:var(--run)"></i><span data-t="lgRun"></span></span><span><i style="--c:var(--wait)"></i><span data-t="lgWait"></span></span><span><i style="--c:var(--alarm)"></i><span data-t="lgAl"></span></span><span><i class="gr"></i><span data-t="lgProd"></span></span></div>
+ </div>
+ <div class="kpis">
+  <div class="pn kpi"><header><h2 data-t="kOut"></h2></header><div class="b"><div class="v mono" id="kOut">--</div><div class="small mute mono" id="kOutS"></div></div></div>
+  <div class="pn kpi"><header><h2 data-t="kAir"></h2></header><div class="b"><div class="v mono" id="kAir">--</div><div class="small mute mono" id="kAirS"></div></div></div>
+  <div class="pn kpi"><header><h2 data-t="kConv"></h2></header><div class="b"><div class="v mono" id="kConv">--</div><div class="small mute mono" id="kConvS"></div></div></div>
+  <div class="pn kpi"><header><h2 data-t="kProd"></h2></header><div class="b"><div class="v mono" id="kProd">--</div><div class="small mute mono" id="kProdS"></div></div></div>
+  <div class="pn kpi"><header><h2 data-t="kPow"></h2></header><div class="b"><div class="v mono" id="kPow">--</div><div class="small mute mono" id="kPowS"></div></div></div>
+ </div>
+ <div class="pn" style="margin-top:10px"><header><h2 data-t="lastAl"></h2><a href="#alarmas" class="small" data-t="seeAll"></a></header><div class="b" style="padding:0"><table class="stack"><thead><tr><th data-t="thTime"></th><th data-t="thDesc"></th><th data-t="thState"></th><th data-t="thDur"></th></tr></thead><tbody id="alS"></tbody></table></div></div>
+</section>
+
+<style>.tl{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;margin-top:8px}.tl i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:4px;background:var(--c)}</style>
+<section class="view" data-view="tendencias">
+ <div class="pn"><header><h2 data-t="trTitle"></h2><span class="small mute" data-t="trHint"></span></header><div class="b"><div class="fig"><svg id="trend" role="img"></svg></div>
+  <div class="tl"><span><i style="--c:#56d4ea"></i><span data-t="z1"></span></span><span><i style="--c:#3f8fd6"></i><span data-t="z2"></span></span><span><i style="--c:#a895f5"></i><span data-t="z3"></span></span><span><i style="--c:#f0b429"></i><span data-t="outT"></span></span><span><i style="--c:#ff4d4f"></i><span data-t="limT"></span></span></div></div></div>
+</section>
+
+<section class="view" data-view="alarmas">
+ <div class="pn"><header><h2 data-t="alHist"></h2><span class="small mute mono" id="alCount"></span></header><div class="b" style="padding:0"><table class="stack"><thead><tr><th data-t="thTime"></th><th data-t="thDesc"></th><th data-t="thState"></th><th data-t="thDur"></th></tr></thead><tbody id="alF"></tbody></table></div></div>
+</section>
+
+<style>
+.arch{width:100%;height:auto}.arch text{font-family:"IBM Plex Sans","Noto Sans JP",sans-serif;fill:var(--ink);font-size:14px}.arch .s{fill:var(--mute);font-size:12px}
+.arch rect{fill:#121a22;stroke:#aab8c7;stroke-width:1.5}.arch .hl{stroke:var(--val);stroke-width:2.5}
+.arch path{fill:none;stroke:var(--val);stroke-width:2.5;stroke-dasharray:8 6;animation:rl 1.2s linear infinite}@keyframes rl{to{stroke-dashoffset:-14}}
+.conn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.conn input{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:4px;padding:0 10px;background:#0a0f14;color:var(--ink);flex:1 1 220px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;margin-top:10px}
+.two ul{margin:0;padding-left:20px}
+</style>
+<section class="view" data-view="sistema">
+ <div class="pn"><header><h2 data-t="sysTitle"></h2><span class="small mute" data-t="sysHint"></span></header><div class="b">
+  <svg class="arch" viewBox="0 0 1000 150" role="img">
+   <rect x="20" y="40" width="190" height="76" rx="4" class="hl"/><text x="115" y="72" text-anchor="middle" data-t="aPlc"></text><text x="115" y="94" text-anchor="middle" class="s" data-t="aPlcS"></text>
+   <rect x="405" y="40" width="190" height="76" rx="4"/><text x="500" y="72" text-anchor="middle" data-t="aBr"></text><text x="500" y="94" text-anchor="middle" class="s" data-t="aBrS"></text>
+   <rect x="790" y="40" width="190" height="76" rx="4" class="hl"/><text x="885" y="72" text-anchor="middle" data-t="aWeb"></text><text x="885" y="94" text-anchor="middle" class="s" data-t="aWebS"></text>
+   <path d="M210 78H405"/><text x="307" y="66" text-anchor="middle" class="s" data-t="aL1"></text>
+   <path d="M595 78H790"/><text x="692" y="66" text-anchor="middle" class="s" data-t="aL2"></text>
+  </svg></div></div>
+ <div class="two">
+  <div class="pn"><header><h2 data-t="demoT"></h2></header><div class="b"><ul><li data-t="demo1"></li><li data-t="demo2"></li><li data-t="demo3"></li></ul><p style="margin:10px 0 0"><a id="plcLink" href="plc.html" data-t="openPlc"></a></p></div></div>
+  <div class="pn"><header><h2 data-t="realT"></h2></header><div class="b"><ul><li data-t="real1"></li><li data-t="real2"></li><li data-t="real3"></li></ul></div></div>
+ </div>
+ <div class="pn" style="margin-top:10px"><header><h2 data-t="connT"></h2></header><div class="b">
+  <form class="conn" id="connForm"><label class="small mute" for="salaIn" data-t="sala"></label><input id="salaIn" autocomplete="off"><button type="submit" data-t="apply"></button></form>
+  <p class="mute small" style="margin:8px 0 0" data-t="connNote"></p></div></div>
+</section>
+</main>
+<div class="foot"><span id="fSrc"></span><span><span data-t="lastUpd"></span> <span class="mono" id="fUpd">—</span></span><span class="mono" id="fTopic"></span><span data-t="demoData"></span></div>
+
+<script src="sim.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+<script>
+{
+const L={es:{title:'TÚNEL DE ENFRIAMIENTO N.º 1 · SUPERVISIÓN REMOTA',readonly:'Solo lectura',navGen:'General',navTr:'Tendencias',navAl:'Alarmas',navSys:'Cómo funciona',
+ mimic:'MÍMICO DEL TÚNEL',mimicHint:'El producto entra caliente por la izquierda y sale frío por la derecha',lgRun:'Marcha',lgWait:'Detenido o en espera',lgAl:'Falla',lgProd:'Temperatura del producto: caliente a frío',
+ kOut:'TEMP. PRODUCTO SALIDA',kAir:'TEMP. AIRE PROMEDIO',kConv:'CINTA TRANSPORTADORA',kProd:'PRODUCCIÓN',kPow:'POTENCIA',
+ lim:'límite',sp:'consigna',res:'residencia',min:'min',pzh:'piezas/h',total:'acumulado',comp:'compresor',on:'en marcha',off:'detenido',
+ lastAl:'ÚLTIMAS ALARMAS',seeAll:'Ver todas',thTime:'Hora',thDesc:'Descripción',thState:'Estado',thDur:'Duración',active:'ACTIVA',cleared:'Normalizada',noAl:'Sin alarmas registradas',noActive:'Sin alarmas activas',alarm:'ALARMA',events:'eventos',
+ trTitle:'TEMPERATURAS · °C',trHint:'Últimos minutos',z1:'Zona 1',z2:'Zona 2',z3:'Zona 3',outT:'Producto a la salida',limT:'Límite de salida',alHist:'HISTORIAL DE ALARMAS',
+ running:'TÚNEL EN MARCHA',stopped:'TÚNEL DETENIDO',fault:'TÚNEL CON FALLA',live:'EN VIVO (MQTT)',sim:'SIMULACIÓN LOCAL',conn:'CONECTANDO',
+ zone:'ZONA',RUN:'MARCHA',STOP:'PARO',FAULT:'FALLA',inlet:'ENTRADA',outlet:'SALIDA',prodT:'Temp. producto',door:'PUERTA',closed:'CERRADA',open:'ABIERTA',unit:'UNIDAD DE FRÍO',defrost:'DESHIELO',inv:'VARIADOR',
+ sysTitle:'CÓMO LLEGAN LOS DATOS A ESTA PANTALLA',sysHint:'Solo visualización: desde aquí no se puede operar la máquina',aPlc:'Máquina (PLC)',aPlcS:'envía su estado cada 1,5 s',aBr:'Servidor en internet',aBrS:'reparte los datos (broker MQTT)',aWeb:'Esta pantalla',aWebS:'celular o PC, cualquier lugar',aL1:'salida cifrada →',aL2:'→ suscripción',
+ demoT:'EN ESTA DEMOSTRACIÓN',demo1:'El PLC está simulado: es otra página web, el panel del PLC simulado.',demo2:'Lo que se cambie en ese panel (velocidad, fallas, puerta) aparece aquí en un par de segundos, por internet.',demo3:'Si el panel no está abierto, esta pantalla usa una simulación local.',openPlc:'Abrir el panel del PLC simulado',
+ realT:'EN UNA MÁQUINA REAL',real1:'Los datos salen del PLC del túnel, por un módulo de comunicación o un mini PC en el tablero.',real2:'La fábrica no abre ningún puerto: la conexión siempre sale desde la máquina.',real3:'La pantalla lleva usuario y contraseña, y los datos van cifrados.',
+ connT:'SALA DE LA DEMOSTRACIÓN',sala:'Código de sala',apply:'Aplicar',connNote:'La pantalla y el panel del PLC deben usar el mismo código. El servidor de prueba es público: solo datos de demostración.',
+ lastUpd:'Última actualización:',demoData:'Datos de demostración',srcLive:'Fuente: PLC simulado, por internet',srcSim:'Fuente: simulación local',
+ a101:'Zona 2 · Ventilador: disparo de relé térmico',a201:'Puerta de inspección abierta',a301:'Temperatura de producto a la salida sobre el límite',a501:'Deshielo en curso (aviso)'},
+ja:{title:'冷却トンネル No.1 · 遠隔監視',readonly:'閲覧のみ',navGen:'全体',navTr:'トレンド',navAl:'警報',navSys:'しくみ',
+ mimic:'トンネル監視画面',mimicHint:'製品は左から入り、冷却されて右から出ます',lgRun:'運転',lgWait:'停止・待機',lgAl:'異常',lgProd:'品温：高 → 低',
+ kOut:'出口品温',kAir:'庫内平均温度',kConv:'コンベア',kProd:'生産数',kPow:'消費電力',
+ lim:'上限',sp:'設定',res:'滞留時間',min:'分',pzh:'個/時',total:'累計',comp:'圧縮機',on:'運転中',off:'停止',
+ lastAl:'最新の警報',seeAll:'すべて表示',thTime:'時刻',thDesc:'内容',thState:'状態',thDur:'継続時間',active:'発生中',cleared:'復旧',noAl:'警報履歴なし',noActive:'発生中の警報なし',alarm:'警報',events:'件',
+ trTitle:'温度 · °C',trHint:'直近数分間',z1:'ゾーン1',z2:'ゾーン2',z3:'ゾーン3',outT:'出口品温',limT:'出口上限',alHist:'警報履歴',
+ running:'トンネル運転中',stopped:'トンネル停止',fault:'トンネル異常',live:'ライブ (MQTT)',sim:'ローカルシミュレーション',conn:'接続中',
+ zone:'ゾーン',RUN:'運転',STOP:'停止',FAULT:'異常',inlet:'入口',outlet:'出口',prodT:'品温',door:'点検扉',closed:'閉',open:'開',unit:'冷凍機ユニット',defrost:'除霜',inv:'インバータ',
+ sysTitle:'データがこの画面に届くしくみ',sysHint:'表示専用：この画面から機械は操作できません',aPlc:'機械 (PLC)',aPlcS:'1.5秒ごとに状態を送信',aBr:'インターネット上のサーバ',aBrS:'データを配信 (MQTTブローカ)',aWeb:'この画面',aWebS:'スマホ・PC、どこからでも',aL1:'暗号化して送信 →',aL2:'→ 購読',
+ demoT:'このデモでは',demo1:'PLCは模擬です。別のWebページ（模擬PLCパネル）がPLCの代わりをします。',demo2:'パネルで速度・異常・扉を変えると、数秒後にインターネット経由でこの画面に反映されます。',demo3:'パネルが開いていない場合は、ローカルシミュレーションで表示します。',openPlc:'模擬PLCパネルを開く',
+ realT:'実機では',real1:'トンネルのPLCから、通信ユニットまたは盤内の小型PC経由でデータを送ります。',real2:'工場側でポートを開ける必要はありません。通信は常に機械側から外向きです。',real3:'画面はID・パスワードで保護し、通信は暗号化します。',
+ connT:'デモのルーム',sala:'ルームコード',apply:'適用',connNote:'この画面と模擬PLCパネルで同じコードを使います。テスト用サーバは公開のため、デモデータ専用です。',
+ lastUpd:'最終更新：',demoData:'デモ用データ',srcLive:'データ元：模擬PLC（インターネット経由）',srcSim:'データ元：ローカルシミュレーション',
+ a101:'ゾーン2 · ファン サーマルトリップ',a201:'点検扉 開',a301:'出口品温 上限超過',a501:'除霜中（お知らせ）'}};
+const $=id=>document.getElementById(id);
+let lang='es';try{lang=localStorage.getItem('tunel_lang')||((navigator.language||'').startsWith('ja')?'ja':'es')}catch(e){lang=(navigator.language||'').startsWith('ja')?'ja':'es'}
+const t=k=>L[lang][k]??k,esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=x=>new Date(x).toLocaleTimeString(lang==='ja'?'ja-JP':'es-CL',{hour12:false}),nf=(x,d=1)=>Number(x).toFixed(d);
+
+/* ---------- mímico ---------- */
+const mim=$('mim'),ZX=i=>230+i*246.67;
+mim.innerHTML=`
+ <path class="pipe" id="pipe" d="M430 356H206V117H${ZX(2)+226}"/>
+ <rect class="wall" x="230" y="70" width="740" height="222"/>
+ ${[0,1,2].map(i=>{const x=ZX(i);return`<g class="zn" id="zn${i}">
+  ${i?`<line x1="${x}" y1="94" x2="${x}" y2="292" stroke="#5a6877" stroke-dasharray="6 6"/>`:''}
+  <rect class="hd" x="${x+1.5}" y="71.5" width="${i===2?243.7:245.2}" height="24"/>
+  <text x="${x+12}" y="88" style="font-weight:600;fill:#fff"><tspan data-t="zone"></tspan> ${i+1}</text><text class="zs" x="${x+234}" y="88" text-anchor="end" style="font-weight:600;fill:#fff"></text>
+  <line class="evap" x1="${x+22}" y1="117" x2="${x+226}" y2="117"/>
+  <circle class="fanc" cx="${x+62}" cy="180" r="28"/><g class="blades" style="transform-origin:${x+62}px 180px">${[0,120,240].map(a=>`<ellipse class="blade" cx="${x+62}" cy="166" rx="6" ry="13" transform="rotate(${a} ${x+62} 180)"/>`).join('')}</g><circle cx="${x+62}" cy="180" r="4" fill="#0a0f14"/>
+  <text class="v zt" x="${x+160}" y="178" text-anchor="middle" style="font-size:26px"></text>
+  <text class="m zp" x="${x+160}" y="200" text-anchor="middle"></text></g>`}).join('')}
+ <rect class="belt" x="40" y="292" width="1120" height="12" rx="3"/><line class="rol" id="rol" x1="46" y1="298" x2="1154" y2="298"/>
+ <g id="prods"></g>
+ <text x="135" y="212" text-anchor="middle" class="m" data-t="inlet" style="font-weight:600"></text><text x="135" y="232" text-anchor="middle" class="m" data-t="prodT"></text><text id="tin" class="v" x="135" y="258" text-anchor="middle" style="font-size:20px;fill:#f08c3a"></text>
+ <text x="1065" y="182" text-anchor="middle" class="m" data-t="outlet" style="font-weight:600"></text><text x="1065" y="202" text-anchor="middle" class="m" data-t="prodT"></text><text id="tout" class="v" x="1065" y="238" text-anchor="middle" style="font-size:30px"></text><text id="toutL" x="1065" y="258" text-anchor="middle" class="m"></text>
+ <rect class="bx" x="50" y="78" width="150" height="50" rx="3"/><circle id="doorLp" class="lp" cx="68" cy="103" r="7"/><text x="84" y="98" class="m" data-t="door"></text><text id="doorTx" x="84" y="116" style="font-weight:600"></text>
+ <line id="doorLn" class="door" x1="230" y1="205" x2="230" y2="290" style="transform-origin:230px 205px"/>
+ <rect class="bx" x="430" y="326" width="390" height="62" rx="3"/><text x="444" y="346" style="font-weight:600" data-t="unit"></text>
+ <circle id="compLp" class="lp" cx="452" cy="369" r="7"/><text id="compTx" x="466" y="374"></text>
+ <text x="640" y="374" class="m">Ps</text><text id="ps" class="v" x="660" y="374"></text><text x="728" y="374" class="m">Pd</text><text id="pd" class="v" x="748" y="374"></text>
+ <circle id="defLp" class="lp" cx="722" cy="341" r="6"/><text x="734" y="346" class="m" data-t="defrost"></text>
+ <line x1="1010" y1="304" x2="1010" y2="336" stroke="#5a6877" stroke-width="1.2"/><circle id="mot" class="mot" cx="1010" cy="350" r="14"/><text x="1010" y="354.5" text-anchor="middle" style="font-weight:600;fill:#fff">M</text>
+ <rect class="bx" x="1034" y="326" width="126" height="62" rx="3"/><text x="1046" y="346" class="m" data-t="inv"></text><text id="hz" class="v" x="1046" y="366" style="font-size:15px"></text><text id="mm" class="m" x="1046" y="382"></text>`;
+const prods=Array.from({length:16},(_,i)=>{const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('y',274);r.setAttribute('width',34);r.setAttribute('height',18);r.setAttribute('rx',5);$('prods').appendChild(r);return{r,p:i/16}});
+const mix=(a,b,f)=>a.map((v,k)=>Math.round(v+(b[k]-v)*f)),HOT=[240,140,58],COLD=[79,163,224];
+let prevT=0;
+function anim(ts){requestAnimationFrame(anim);const dt=Math.min(.1,(ts-prevT)/1000||0);prevT=ts;if(!last||document.hidden)return;
+ const v=last.conv.run?last.conv.mmin*.035:0,span=last.prod.tin-last.prod.tout||1;
+ for(const o of prods){o.p=(o.p+v*dt)%1;const x=40+o.p*1086,f=Math.max(0,Math.min(1,(x-230)/740)),temp=last.prod.tin-(1-Math.exp(-2.6*f))/(1-Math.exp(-2.6))*span;
+  o.r.setAttribute('x',x);o.r.setAttribute('fill','rgb('+mix(HOT,COLD,Math.max(0,Math.min(1,(last.prod.tin-temp)/70)))+')')}
+ $('rol').style.strokeDashoffset=-(ts/1000*v*1086)%17}
+requestAnimationFrame(anim);
+
+function drawMim(d){
+ d.zonas.forEach((z,i)=>{const g=$('zn'+i);if(!g)return;const c=z.falla?'alarm':z.fan?'run':'wait';g.setAttribute('class','zn '+c);
+  g.querySelector('.zs').textContent=t(z.falla?'FAULT':z.fan?'RUN':'STOP');g.querySelector('.zt').textContent=nf(z.t)+' °C';g.querySelector('.zp').textContent=t('sp')+' '+nf(z.sp)+' °C'});
+ $('tin').textContent=nf(d.prod.tin)+' °C';const hot=d.prod.tout>d.prod.lim;$('tout').textContent=nf(d.prod.tout)+' °C';$('tout').style.fill=hot?'var(--alarm)':'var(--val)';$('toutL').textContent=t('lim')+' '+d.prod.lim+' °C';
+ $('doorLp').setAttribute('class','lp '+(d.puerta?'alarm':'run'));$('doorTx').textContent=t(d.puerta?'open':'closed');$('doorLn').setAttribute('class','door'+(d.puerta?' open':''));
+ $('compLp').setAttribute('class','lp '+(d.refri.comp?'run':'wait'));$('compTx').textContent=t('comp')+' '+t(d.refri.comp?'on':'off');
+ $('ps').textContent=nf(d.refri.ps,2)+' bar';$('pd').textContent=nf(d.refri.pd)+' bar';$('defLp').setAttribute('class','lp '+(d.refri.desh?'wait':''));$('pipe').setAttribute('class','pipe'+(d.refri.comp?'':' off'));
+ $('mot').setAttribute('class','mot'+(d.conv.run?' run':''));$('hz').textContent=nf(d.conv.hz)+' Hz';$('mm').textContent=nf(d.conv.mmin,2)+' m/min'}
+
+/* ---------- KPIs, tendencias, alarmas ---------- */
+function drawKpi(d){const avg=d.zonas.reduce((a,z)=>a+z.t,0)/d.zonas.length,hot=d.prod.tout>d.prod.lim;
+ $('kOut').textContent=nf(d.prod.tout)+' °C';$('kOut').className='v mono'+(hot?' bad':'');$('kOutS').textContent=`${t('lim')} ${d.prod.lim} °C`;
+ $('kAir').textContent=nf(avg)+' °C';$('kAirS').textContent=`${t('sp')} ${nf(d.zonas[2].sp)} °C`;
+ $('kConv').textContent=nf(d.conv.hz)+' Hz';$('kConvS').textContent=`${nf(d.conv.mmin,2)} m/min · ${t('res')} ${d.conv.res?nf(d.conv.res):'—'} ${t('min')}`;
+ $('kProd').textContent=d.prod.pzh.toLocaleString('es-CL');$('kProdS').textContent=`${t('pzh')} · ${t('total')} ${d.prod.total.toLocaleString('es-CL')}`;
+ $('kPow').textContent=nf(d.kw)+' kW';$('kPowS').textContent=`${t('comp')} ${t(d.refri.comp?'on':'off')}`;
+ const c=d.alarma?'alarm':d.run?'run':'wait';$('runLamp').className='lamp '+c;$('runTxt').textContent=t(d.alarma?'fault':d.run?'running':'stopped')}
+const hist=[],trend=$('trend'),COL=['#56d4ea','#3f8fd6','#a895f5','#f0b429'];let lastPush=0;
+function drawTrend(){const W=trend.clientWidth,H=trend.clientHeight;if(!W||hist.length<2)return;
+ const Lm=36,R=W<520?10:44,T=10,B=22,all=hist.flat(),hi=Math.max(30,Math.ceil(Math.max(...all)/5)*5+2),lo=0,n=hist.length,x=i=>Lm+(W-Lm-R)*i/Math.max(1,n-1),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
+ let g='';for(let v=0;v<=hi;v+=10)g+=`<line x1="${Lm}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${Lm-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+ g+=`<line x1="${Lm}" x2="${W-R}" y1="${y(25)}" y2="${y(25)}" stroke="var(--alarm)" stroke-dasharray="6 4"/>`;
+ [0,1,2,3].forEach(k=>{g+=`<polyline fill="none" stroke="${COL[k]}" stroke-width="${k===3?2.5:1.8}" points="${hist.map((h,i)=>x(i)+','+y(Math.min(hi,h[k]))).join(' ')}"/>`;
+  if(W>=520)g+=`<text x="${W-R+5}" y="${y(Math.min(hi,hist[n-1][k]))+4}" font-size="12" fill="${COL[k]}">${nf(hist[n-1][k])}</text>`});
+ trend.innerHTML=g}
+new ResizeObserver(drawTrend).observe(trend);
+const alog=[];let prevCodes=[];
+function drawAl(d){const now=Date.now(),codes=d.alarmas||[];
+ codes.forEach(c=>{if(!prevCodes.includes(c))alog.unshift({c,from:now})});prevCodes.forEach(c=>{if(!codes.includes(c)){const a=alog.find(a=>a.c===c&&!a.to);if(a)a.to=now}});prevCodes=codes.slice();
+ const row=a=>`<tr class="${a.to||a.c>=500?'':'act'}"><td class="t">${fmt(a.from)}</td><td>${esc(t('a'+a.c))}</td><td>${t(a.to?'cleared':'active')}</td><td class="t">${Math.max(1,Math.round(((a.to||now)-a.from)/1000))} s</td></tr>`,none=`<tr><td colspan="4" class="mute">${t('noAl')}</td></tr>`;
+ $('alS').innerHTML=alog.slice(0,4).map(row).join('')||none;$('alF').innerHTML=alog.slice(0,100).map(row).join('')||none;$('alCount').textContent=alog.length+' '+t('events');
+ const act=codes.filter(c=>c<500);$('abar').className='abar'+(act.length?' on':'');$('abarTxt').textContent=act.length?t('alarm')+' · '+act.map(c=>t('a'+c)).join(' / '):t('noActive')}
+let last=null;
+function render(d){last=d;drawMim(d);drawKpi(d);drawAl(d);$('fUpd').textContent=fmt(d.ts||Date.now());
+ if(Date.now()-lastPush>1400){lastPush=Date.now();hist.push([d.zonas[0].t,d.zonas[1].t,d.zonas[2].t,d.prod.tout]);if(hist.length>150)hist.shift();drawTrend()}}
+
+/* ---------- datos: en vivo por MQTT, o simulación local si no llega nada ---------- */
+const sim=new TunnelSim();let lastRx=0,client=null,sala=demoSala(),mode='';
+function setMode(m){if(m===mode)return;mode=m;$('srcLamp').className='lamp '+(m==='live'?'run':'wait');$('srcTxt').textContent=t(m==='live'?'live':'sim');$('fSrc').textContent=t(m==='live'?'srcLive':'srcSim')}
+function valid(d){return d&&d.conv&&d.prod&&d.refri&&Array.isArray(d.zonas)&&d.zonas.length===3&&d.zonas.every(z=>typeof z.t==='number')&&typeof d.prod.tout==='number'}
+function connect(){if(client){client.end(true);client=null}$('fTopic').textContent=demoTopic(sala);if(!window.mqtt)return;
+ try{client=mqtt.connect(DEMO_BROKER,{reconnectPeriod:4000,connectTimeout:8000})}catch(e){return}
+ client.on('connect',()=>client.subscribe(demoTopic(sala)));client.on('error',()=>{});
+ client.on('message',(tp,msg)=>{try{const d=JSON.parse(msg.toString());if(valid(d)){lastRx=Date.now();setMode('live');render(d)}}catch(e){}})}
+setInterval(()=>{if(Date.now()-lastRx>6000){setMode('sim');sim.step(3);render(sim.snapshot())}},500);
+setInterval(()=>$('clock').textContent=new Date().toLocaleString(lang==='ja'?'ja-JP':'es-CL',{hour12:false}),1000);
+addEventListener('DOMContentLoaded',connect);
+$('salaIn').value=sala;$('connForm').addEventListener('submit',e=>{e.preventDefault();const s=$('salaIn').value.trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40);if(!s)return;sala=s;$('salaIn').value=s;try{localStorage.setItem('tunel_sala',s)}catch(_){}lastRx=0;connect();$('plcLink').href='plc.html?sala='+encodeURIComponent(s)});
+$('plcLink').href='plc.html?sala='+encodeURIComponent(sala);
+
+/* ---------- idioma y navegación ---------- */
+function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
+ document.title=lang==='ja'?'冷却トンネル 遠隔監視':'Túnel de enfriamiento en vivo';mim.setAttribute('aria-label',t('mimic'));const m=mode;mode='';setMode(m||'sim');last&&render(last)}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('tunel_lang',lang)}catch(_){}applyLang()});
+const VIEWS=['general','tendencias','alarmas','sistema'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'general';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.dataset.view===v));
+ document.querySelectorAll('.nav a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));if(v==='tendencias')drawTrend()}
+addEventListener('hashchange',route);route();applyLang();sim.step(3);render(sim.snapshot());
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel del PLC simulado</title>
+<meta name="claude:search" content="Panel de control de un PLC simulado para la demostración del túnel de enfriamiento, en español y japonés. Permite poner en marcha o detener la cinta, cambiar velocidad y consigna, y provocar fallas. Publica el estado por MQTT para que la pantalla SCADA lo muestre en otro dispositivo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: botonera de pruebas de un banco de ensayo; directa
+   IDEA: el tablero de simulación que reemplaza al PLC real durante la demostración
+   PICTURE: los mandos grandes: marcha, paro, velocidad, consigna y selectores de falla
+   COLOUR and TYPE: mismo carbón del SCADA; verde marcha, rojo paro y falla, cian valores; IBM Plex, Noto Sans JP
+   LAYOUT: estado de conexión arriba, mandos al centro, valores que se están enviando abajo */
+:root{color-scheme:dark;--bg:#0d1217;--panel:#151c24;--panel2:#1c2530;--line:#2e3a48;--ink:#e1e8ef;--mute:#8696a8;--run:#2fd475;--wait:#f0b429;--alarm:#ff4d4f;--val:#56d4ea;--acc:#3f8fd6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans","Noto Sans JP",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:14px max(3vw,12px) 28px}
+h1{font-size:clamp(20px,3vw,26px);margin:0;line-height:1.15}h2{font-size:15px;margin:0;font-weight:600}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}.mute{color:var(--mute)}.small{font-size:13.5px}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-top:12px}.pn>header{padding:8px 14px;background:var(--panel2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.pn>.b{padding:14px}
+button,input{font:600 15px "IBM Plex Sans","Noto Sans JP",sans-serif}
+button{min-height:48px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--val);outline-offset:2px}a{color:var(--val)}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.lamp{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}.lamp i{width:12px;height:12px;border-radius:50%;background:#56626f}.lamp.run i{background:var(--run)}.lamp.wait i{background:var(--wait)}.lamp.alarm i{background:var(--alarm)}
+.lang button{min-height:32px;padding:0 10px;font-size:13px}.lang button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.go{background:#167a43;border-color:#1e9a55;color:#fff;flex:1 1 140px}.st{background:#9c2326;border-color:var(--alarm);color:#fff;flex:1 1 140px}
+.go[aria-pressed=true],.st[aria-pressed=true]{outline:3px solid #fff;outline-offset:-5px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin-top:14px}.sl input{grid-column:1/-1;width:100%;height:36px;accent-color:var(--val)}
+.sl b{font-size:20px;color:var(--val)}
+.tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.tg button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px}
+.tg button span:last-child{font-size:12.5px;padding:2px 8px;border-radius:3px;background:#3a4653;white-space:nowrap}
+.tg button[aria-pressed=true]{border-color:var(--alarm);background:#3a1719}.tg button[aria-pressed=true] span:last-child{background:var(--alarm);color:#fff}
+.vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.vals div b{display:block;font-size:20px;color:var(--val)}
+.conn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.conn input{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:4px;padding:0 10px;background:#0a0f14;color:var(--ink);flex:1 1 200px;font-weight:400}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body><main>
+<div class="top"><h1 data-t="title"></h1><div class="row" style="align-items:center"><span class="lamp" id="cLamp"><i></i><span id="cTxt"></span></span><span class="lang"><button data-lang="es">ES</button> <button data-lang="ja">日本語</button></span></div></div>
+<p class="mute" style="margin:.4em 0 0;max-width:68ch" data-t="intro"></p>
+
+<div class="pn"><header><h2 data-t="hConv"></h2><span class="small mute" data-t="hConvS"></span></header><div class="b">
+ <div class="row"><button class="go" id="bRun" data-t="run"></button><button class="st" id="bStop" data-t="stop"></button></div>
+ <div class="sl"><label for="hz" data-t="speed"></label><b class="mono" id="hzV"></b><input type="range" id="hz" min="20" max="60" step="1"></div>
+ <div class="sl"><label for="sp" data-t="setp"></label><b class="mono" id="spV"></b><input type="range" id="sp" min="0" max="10" step="0.5"></div>
+ <p class="small mute" style="margin:10px 0 0" data-t="tip"></p>
+</div></div>
+
+<div class="pn"><header><h2 data-t="hFault"></h2><span class="small mute" data-t="hFaultS"></span></header><div class="b tg">
+ <button id="fFan" aria-pressed="false"><span data-t="fFan"></span><span></span></button>
+ <button id="fDoor" aria-pressed="false"><span data-t="fDoor"></span><span></span></button>
+ <button id="fDef" aria-pressed="false"><span data-t="fDef"></span><span></span></button>
+</div></div>
+
+<div class="pn"><header><h2 data-t="hVals"></h2><span class="small mute mono" id="sent"></span></header><div class="b vals">
+ <div><span class="small mute" data-t="vOut"></span><b class="mono" id="vOut">--</b></div>
+ <div><span class="small mute" data-t="vZ"></span><b class="mono" id="vZ">--</b></div>
+ <div><span class="small mute" data-t="vConv"></span><b class="mono" id="vConv">--</b></div>
+ <div><span class="small mute" data-t="vAl"></span><b class="mono" id="vAl">--</b></div>
+</div></div>
+
+<div class="pn"><header><h2 data-t="hConn"></h2></header><div class="b">
+ <form class="conn" id="connForm"><label class="small mute" for="salaIn" data-t="sala"></label><input id="salaIn" autocomplete="off"><button type="submit" data-t="apply"></button></form>
+ <p class="small" style="margin:10px 0 0"><span data-t="share"></span> <a id="viewLink" href="index.html"></a></p>
+ <p class="small mute" style="margin:6px 0 0" data-t="note"></p>
+</div></div>
+
+<script src="sim.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
+<script>
+{
+const L={es:{title:'Panel del PLC simulado',intro:'Esta página hace el papel del PLC del túnel. Deja esta pestaña abierta en tu PC: lo que cambies aquí se envía por internet y aparece en la pantalla de supervisión abierta en otro equipo.',
+ hConv:'MANDO DEL TÚNEL',hConvS:'En una máquina real, esto lo hace el operador en el tablero',run:'MARCHA',stop:'PARO',speed:'Velocidad de la cinta (variador)',setp:'Consigna de aire, zona 3',tip:'Prueba subir la velocidad a 60 Hz: el producto pasa menos tiempo en el túnel y la temperatura de salida supera el límite.',
+ hFault:'PROVOCAR FALLAS',hFaultS:'Para mostrar cómo llegan las alarmas',fFan:'Ventilador zona 2: relé térmico',fDoor:'Puerta de inspección abierta',fDef:'Ciclo de deshielo',on:'ACTIVA',off:'normal',
+ hVals:'LO QUE SE ESTÁ ENVIANDO',vOut:'Producto salida',vZ:'Aire Z1 / Z2 / Z3',vConv:'Cinta',vAl:'Alarmas activas',sentN:'mensajes enviados',
+ hConn:'CONEXIÓN',sala:'Código de sala',apply:'Aplicar',share:'Enlace de la pantalla para compartir:',note:'El servidor de prueba es público y no cifra el acceso: usa solo estos datos de demostración. Si cierras esta pestaña, la pantalla vuelve a su simulación local.',
+ cOn:'ENVIANDO',cWait:'CONECTANDO',cOff:'SIN CONEXIÓN AL SERVIDOR',none:'ninguna'},
+ja:{title:'模擬PLCパネル',intro:'このページがトンネルのPLCの代わりをします。PCでこのタブを開いたままにしてください。ここで変更した内容がインターネット経由で送られ、別の端末の監視画面に表示されます。',
+ hConv:'トンネル操作',hConvS:'実機では、現場のオペレーターが操作盤で行います',run:'運転',stop:'停止',speed:'コンベア速度（インバータ）',setp:'庫内設定温度（ゾーン3）',tip:'速度を60 Hzに上げてみてください。滞留時間が短くなり、出口品温が上限を超えます。',
+ hFault:'異常を発生させる',hFaultS:'警報の伝わり方を見せるため',fFan:'ゾーン2 ファン サーマルトリップ',fDoor:'点検扉 開',fDef:'除霜運転',on:'発生中',off:'正常',
+ hVals:'送信中のデータ',vOut:'出口品温',vZ:'庫内 Z1 / Z2 / Z3',vConv:'コンベア',vAl:'発生中の警報',sentN:'件 送信',
+ hConn:'接続',sala:'ルームコード',apply:'適用',share:'共有する監視画面のリンク：',note:'テスト用サーバは公開されています。このデモデータ以外は送らないでください。このタブを閉じると、監視画面はローカルシミュレーションに戻ります。',
+ cOn:'送信中',cWait:'接続中',cOff:'サーバに接続できません',none:'なし'}};
+const $=id=>document.getElementById(id);
+let lang='es';try{lang=localStorage.getItem('tunel_lang')||((navigator.language||'').startsWith('ja')?'ja':'es')}catch(e){}
+const t=k=>L[lang][k]??k,sim=new TunnelSim();let client=null,ok=false,sent=0,sala=demoSala(),cState='cWait';
+function ui(){$('bRun').setAttribute('aria-pressed',sim.run);$('bStop').setAttribute('aria-pressed',!sim.run);$('hz').value=sim.hz;$('hzV').textContent=sim.hz+' Hz';$('sp').value=sim.sp;$('spV').textContent=sim.sp.toFixed(1)+' °C';
+ [['fFan','fanFault'],['fDoor','door'],['fDef','defrost']].forEach(([id,k])=>{const b=$(id);b.setAttribute('aria-pressed',sim[k]);b.lastElementChild.textContent=t(sim[k]?'on':'off')})}
+function vals(d){$('vOut').textContent=d.prod.tout.toFixed(1)+' °C';$('vZ').textContent=d.zonas.map(z=>z.t.toFixed(1)).join(' / ');$('vConv').textContent=d.conv.hz.toFixed(0)+' Hz · '+d.conv.mmin.toFixed(2)+' m/min';
+ $('vAl').textContent=d.alarmas.length?d.alarmas.join(', '):t('none');$('sent').textContent=sent+' '+t('sentN')}
+function conn(s){cState=s;$('cLamp').className='lamp '+(s==='cOn'?'run':s==='cWait'?'wait':'alarm');$('cTxt').textContent=t(s)}
+function connect(){if(client){client.end(true);client=null}ok=false;conn('cWait');if(!window.mqtt){conn('cOff');return}
+ try{client=mqtt.connect(DEMO_BROKER,{reconnectPeriod:4000,connectTimeout:8000})}catch(e){conn('cOff');return}
+ client.on('connect',()=>{ok=true;conn('cOn')});client.on('reconnect',()=>{ok=false;conn('cWait')});client.on('close',()=>{ok=false});client.on('error',()=>{ok=false;conn('cOff')})}
+let n=0;setInterval(()=>{sim.step(3);const d=sim.snapshot();vals(d);if(++n%3===0&&ok&&client){client.publish(demoTopic(sala),JSON.stringify(d));sent++}},500);
+$('bRun').onclick=()=>{sim.run=true;ui()};$('bStop').onclick=()=>{sim.run=false;ui()};
+$('hz').oninput=e=>{sim.hz=+e.target.value;ui()};$('sp').oninput=e=>{sim.sp=+e.target.value;ui()};
+$('fFan').onclick=()=>{sim.fanFault=!sim.fanFault;ui()};$('fDoor').onclick=()=>{sim.door=!sim.door;ui()};$('fDef').onclick=()=>{sim.defrost=!sim.defrost;ui()};
+function link(){const u=new URL('index.html',location.href);u.search='?sala='+encodeURIComponent(sala);u.hash='';$('viewLink').href=u.href;$('viewLink').textContent=u.href;$('salaIn').value=sala}
+$('connForm').addEventListener('submit',e=>{e.preventDefault();const s=$('salaIn').value.trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40);if(!s)return;sala=s;try{localStorage.setItem('tunel_sala',s)}catch(_){}link();connect()});
+function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));document.title=t('title');conn(cState);ui()}
+document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('tunel_lang',lang)}catch(_){}applyLang()});
+link();applyLang();addEventListener('DOMContentLoaded',connect);
+}
+</script>
+</main></body>
+</html>
