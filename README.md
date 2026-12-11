@@ -1,10 +1,12 @@
-# Demo: supervisión remota de una planta de panificación
+# Demo: supervisión remota de una planta de bebidas
 
 Demostración de cómo se vería una planta desde el celular o el PC, por internet y en solo lectura.
 Interfaz en español y japonés (botón arriba a la derecha).
 
-Cinco procesos en línea: mezclado, fermentación, horneado, túnel de enfriamiento y envasado.
-En PC se ven en fila; en celular, en columna.
+Cinco áreas de proceso: tanques de materias primas, mezcla por lotes con agitador, pasteurizador de placas,
+tanque pulmón y llenadora de botellas. En PC se ven en fila; en tablet, 3+2; en celular, en columna.
+
+Los datos viajan como diccionario de tags (`LT-101`, `TT-301`, `P-201`...), igual que en un SCADA real.
 
 | Archivo | Qué es | Quién lo abre |
 |---|---|---|
@@ -41,6 +43,6 @@ y el broker público por uno privado con usuario, contraseña y cifrado.
 `monitor_planta.py` muestra la planta en vivo en una ventana de comandos, solo lectura.
 
 ```
-pip install paho-mqtt
-python monitor_planta.py
+py -m pip install paho-mqtt
+py monitor_planta.py
 ```

@@ -1,57 +1,68 @@
-/* Modelo simple de una planta de panificación con cinco procesos en línea.
-   Lo usan la pantalla (simulación local) y el panel del PLC simulado. */
+/* Modelo simple de una planta de bebidas: materias primas, mezcla por lotes, pasteurización,
+   tanque pulmón y llenado. Lo usan la pantalla (simulación local) y el panel del PLC simulado.
+   Todo sale como diccionario de tags, igual que en un SCADA real. */
 class PlantSim{
-  constructor(){Object.assign(this,{run:true,hz:30,spH:200,spT:5,
-    mixFault:false,humLow:false,burner:false,fanFault:false,door:false,jam:false,defrost:false,
-    t:0,prog:.35,lote:42,tm:26,ft:36,fh:80,h:[180,200,190],z:[11,8,5.2],tin:92,tout:17,hot:false,
-    cajas:1280,rech:14,film:72,packAcc:0,aire:6.2,silo:68})}
+  constructor(){Object.assign(this,{run:true,bpm:120,spP:85,spC:8,
+    fPump:false,fSyr:false,fAgit:false,fSteam:false,fChill:false,fJam:false,
+    L1:72,L2:64,Lm:22,L4:55,in1:false,in2:false,fase:'fill',tmix:0,T3:85,T3o:8,T4:9.5,brix:11.5,tm:22,
+    bot:18240,rej:37,acc:0,starve:false,lote:128,tv:46})}
   step(dt){
-    this.t+=dt;const n=(k=.08)=>(Math.random()-.5)*k,lag=(v,tg,tau)=>v+(tg-v)*(1-Math.exp(-dt/tau));
-    const move=this.run&&!this.jam;                      // la línea avanza
-    // 1 mezclado (por lotes)
-    const mixOn=this.run&&!this.mixFault;
-    if(mixOn){this.prog+=dt/240;if(this.prog>=1){this.prog=0;this.lote++}}
-    if(mixOn){this.silo-=dt*.012;if(this.silo<15)this.silo=95}
-    this.tm=lag(this.tm,mixOn?26.5:24,60)+n(.05);
-    // 2 fermentación
-    this.ft=lag(this.ft,this.run?36:28,80)+n(.05);this.fh=lag(this.fh,this.humLow?57:this.run?80:65,50)+n(.2);
-    // 3 horno, tres zonas
-    const off=[-20,0,-10];
-    for(let i=0;i<3;i++){let tg=this.run?this.spH+off[i]:60;if(i===1&&this.burner)tg=this.run?118:60;this.h[i]=lag(this.h[i],tg,55)+n(.4)}
-    // 4 túnel de enfriamiento
-    const comp=this.run&&!this.defrost,zo=[6,3,0];
-    for(let i=0;i<3;i++){let tg=comp?this.spT+zo[i]:20;if(this.defrost)tg=14;if(i===1&&this.fanFault)tg=comp?this.spT+12:20;if(this.door)tg+=i===1?3:6;this.z[i]=lag(this.z[i],tg,45)+n()}
-    const mmin=move?this.hz*.04:0,res=mmin>0?12/mmin:0,avg=(this.z[0]+this.z[1]+this.z[2])/3;
-    this.tin=lag(this.tin,Math.max(40,this.h[2]*.48),40);
-    if(move)this.tout=lag(this.tout,avg+(this.tin-avg)*Math.exp(-.22*res),30)+n();
-    if(this.tout>25)this.hot=true;else if(this.tout<24)this.hot=false;
-    // 5 envasado
-    const ppm=move?this.hz*2:0;this.packAcc+=ppm*dt/60;
-    while(this.packAcc>=12){this.packAcc-=12;this.cajas++;if(Math.random()<.04)this.rech++}
-    if(move){this.film-=dt*.02;if(this.film<=3)this.film=100}
-    this.aire=lag(this.aire,6.2,20)+n(.03);
-    this._d={move,mixOn,comp,mmin,res,ppm};
+    const n=(k=.08)=>(Math.random()-.5)*k,lag=(v,tg,tau)=>v+(tg-v)*(1-Math.exp(-dt/tau)),cl=v=>Math.max(0,Math.min(100,v));
+    // 100 materias primas: reposición automática con histéresis 35-85 %
+    if(this.L1<35)this.in1=true;else if(this.L1>85)this.in1=false;
+    if(this.L2<35)this.in2=true;else if(this.L2>85)this.in2=false;
+    const v1=this.in1,v2=this.in2&&!this.fSyr;
+    if(v1)this.L1+=.45*dt;if(v2)this.L2+=.3*dt;
+    // 200 mezcla por lotes: llenado -> mezcla -> transferencia
+    let p101=false,p102=false,agit=false,p201=false,div=false;
+    const hot=this.T3>=this.spP-4;
+    if(this.run){
+      if(this.fase==='fill'){
+        p101=!this.fPump&&this.L1>4&&this.L2>4;p102=p101;
+        if(p101){this.Lm+=.5*dt;this.L1-=.22*dt;this.L2-=.16*dt}
+        if(this.Lm>=90){this.fase='mix';this.tmix=60}
+      }else if(this.fase==='mix'){
+        agit=!this.fAgit;if(agit){this.tmix-=dt;if(this.tmix<=0)this.fase='xfer'}
+      }else{
+        agit=!this.fAgit;p201=this.L4<92;
+        if(p201){if(hot){this.Lm-=.5*dt;this.L4+=.42*dt}else div=true}   // sin temperatura: desvío, recircula
+        if(this.Lm<=3){this.fase='fill';this.lote++}
+      }
+    }
+    this.brix=lag(this.brix,this.fase==='fill'?11.1:11.5,40)+n(.03);this.tm=lag(this.tm,agit?23.5:22,90)+n(.04);
+    // 300 pasteurizador
+    this.T3=lag(this.T3,this.run?(this.fSteam?58:this.spP):30,35)+n(.15);
+    this.T3o=lag(this.T3o,this.run?(this.fChill?24:this.spC):20,35)+n(.1);
+    this.tv=lag(this.tv,!this.run?0:this.fSteam?100:p201?48+(this.spP-85)*1.5:12,8);
+    // 400 tanque pulmón
+    this.T4=lag(this.T4,this.T3o+1.5,120);
+    // 500 llenadora: se queda sin producto si el pulmón baja de 8 %
+    if(this.L4<8)this.starve=true;else if(this.L4>20)this.starve=false;
+    const fill=this.run&&!this.fJam&&!this.starve,bpm=fill?this.bpm:0;
+    this.L4-=bpm*.0013*dt;this.acc+=bpm*dt/60;
+    const k=Math.floor(this.acc);this.acc-=k;this.bot+=k;for(let i=0;i<k;i++)if(Math.random()<.004)this.rej++;
+    this.L1=cl(this.L1);this.L2=cl(this.L2);this.Lm=cl(this.Lm);this.L4=cl(this.L4);
+    this._d={v1,v2,p101,p102,agit,p201,div,bpm,fill};
   }
   snapshot(){
-    const d=this._d||{move:true,mixOn:true,comp:true,mmin:1.2,res:10,ppm:60},r=(x,k=1)=>+x.toFixed(k),al=[];
-    if(this.mixFault)al.push(101);if(this.humLow)al.push(201);if(this.burner)al.push(301);
-    if(this.run&&this.h[1]<this.spH-30)al.push(302);if(this.fanFault)al.push(401);if(this.door)al.push(402);
-    if(this.hot&&d.move)al.push(403);if(this.jam)al.push(501);if(this.defrost)al.push(601);
-    const st=(fault,on)=>fault?'alarm':on?'run':'wait',has=(...c)=>c.some(x=>al.includes(x));
-    const fans=this.run?(this.fanFault?2:3):0;
-    return{ts:Date.now(),v:2,run:this.run,mueve:d.move,alarma:al.some(c=>c<600),hz:d.move?r(this.hz):0,
-      proc:{
-        mez:{st:st(this.mixFault,d.mixOn),rpm:d.mixOn?85:0,tm:r(this.tm),lote:this.lote,prog:r(this.prog,2),kg:120,amp:d.mixOn?r(13.5+this.prog*4):0,silo:Math.round(this.silo)},
-        fer:{st:st(this.humLow,this.run),t:r(this.ft),hr:r(this.fh,0),spt:36,sphr:80,min:45},
-        hor:{st:st(has(301,302),this.run),z:this.h.map(x=>r(x,0)),sp:this.spH,q:[this.run,this.run&&!this.burner,this.run],gas:r(this.run?(this.burner?11.5:17.8):0)},
-        tun:{st:st(has(401,402,403),d.move),z:this.z.map(x=>r(x)),sp:this.spT,tin:r(this.tin),tout:r(this.tout),lim:25,comp:d.comp,fan:[this.run,this.run&&!this.fanFault,this.run],puerta:this.door,desh:this.defrost,mmin:r(d.mmin,2),res:r(d.res),ps:r(d.comp?1.9+this.z[2]*.04:4.6,2)},
-        env:{st:st(this.jam,d.move),ppm:Math.round(d.ppm),cajas:this.cajas,rech:this.rech,film:Math.round(this.film)}
-      },
-      serv:{kw:r((d.mixOn?7.5:0)+(this.run?6:0)+(d.comp?11:0)+fans*.75+(d.move?3+1.5*this.hz/60:0)),aire:r(this.aire,2),pzh:Math.round(d.ppm*60)},
+    const d=this._d||{v1:false,v2:false,p101:true,p102:true,agit:false,p201:false,div:false,bpm:this.bpm,fill:true},r=(x,k=1)=>+x.toFixed(k),al=[];
+    if(this.fPump)al.push(101);if(this.fSyr)al.push(102);if(this.L2<15)al.push(103);if(this.fAgit)al.push(201);
+    if(this.run&&this.T3<this.spP-4)al.push(301);if(this.run&&this.T3o>this.spC+5)al.push(302);
+    if(this.starve)al.push(401);if(this.fJam)al.push(501);
+    const has=(...c)=>c.some(x=>al.includes(x)),st=(f,on)=>f?'alarm':on?'run':'wait',e=(on,f)=>f?'fault':on?'run':'stop';
+    const kw=3+(d.p101?2.2:0)+(d.p102?1.5:0)+(d.agit?4:0)+(d.p201?3:0)+(d.fill?7.5+this.bpm*.02:0);
+    return{ts:Date.now(),v:3,run:this.run,alarma:al.length>0,fase:this.run?this.fase:'stop',lote:this.lote,
+      cmd:{run:this.run,bpm:this.bpm,spP:this.spP,spC:this.spC},
+      st:[st(has(101,102,103),d.v1||d.v2||d.p101),st(has(201),this.run),st(has(301,302),d.p201),st(has(401),d.p201||d.fill),st(has(501),d.fill)],
+      tags:{'LT-101':r(this.L1),'LT-102':r(this.L2),'FT-201':d.p101?80:0,'FT-202':d.p102?20:0,'LT-201':r(this.Lm),'AT-201':r(this.brix),'TT-201':r(this.tm),
+        'KT-201':this.fase==='mix'&&this.run?Math.max(0,Math.round(this.tmix)):0,'FT-301':d.p201?60:0,'TT-301':r(this.T3),'TV-301':Math.round(this.tv),'TT-302':r(this.T3o),
+        'LT-401':r(this.L4),'TT-401':r(this.T4),'ST-501':d.bpm,'QT-501':this.bot,'QT-502':this.rej,'JT-901':r(kw),'FT-901':Math.round(this.tv*2.4)},
+      eq:{'XV-101':e(d.v1),'XV-102':e(d.v2,this.fSyr),'P-101':e(d.p101,this.fPump),'P-102':e(d.p102),'M-201':e(d.agit,this.fAgit),'P-201':e(d.p201),
+        'TV-301':e(this.run&&this.tv>3,this.fSteam),'CV-302':e(this.run,this.fChill),'FDV-301':d.div?'div':'run','P-401':e(d.fill),'M-501':e(d.fill,this.fJam)},
       alarmas:al};
   }
 }
 window.PlantSim=PlantSim;
 window.DEMO_BROKER='wss://broker.hivemq.com:8884/mqtt';
 window.demoSala=function(){let s=new URLSearchParams(location.search).get('sala');try{s=s||localStorage.getItem('tunel_sala')}catch(e){}return(s||'tunel-demo-4821').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40)||'tunel-demo-4821'};
-window.demoTopic=s=>`demo-planta/${s}/estado`;
+window.demoTopic=s=>`demo-planta3/${s}/estado`;

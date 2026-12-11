@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panel del PLC simulado</title>
-<meta name="claude:search" content="Panel de control de un PLC simulado para la demostración de una planta de panificación, en español y japonés. Permite poner en marcha o detener la línea, cambiar velocidad y consignas, y provocar fallas en cada proceso. Publica el estado por MQTT para que la pantalla SCADA lo muestre en otro dispositivo.">
+<meta name="claude:search" content="Panel de control de un PLC simulado para la demostración de una planta de bebidas, en español y japonés. Permite poner en marcha o detener la planta, cambiar la velocidad de la llenadora y las consignas, y provocar fallas en cada área. Publica el estado por MQTT para que la pantalla SCADA lo muestre en otro dispositivo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -46,20 +46,19 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 
 <div class="pn"><header><h2 data-t="hConv"></h2><span class="small mute" data-t="hConvS"></span></header><div class="b">
  <div class="row"><button class="go" id="bRun" data-t="run"></button><button class="st" id="bStop" data-t="stop"></button></div>
- <div class="sl"><label for="hz" data-t="speed"></label><b class="mono" id="hzV"></b><input type="range" id="hz" min="20" max="60" step="1"></div>
- <div class="sl"><label for="spH" data-t="setH"></label><b class="mono" id="spHV"></b><input type="range" id="spH" min="160" max="230" step="5"></div>
- <div class="sl"><label for="sp" data-t="setp"></label><b class="mono" id="spV"></b><input type="range" id="sp" min="0" max="10" step="0.5"></div>
+ <div class="sl"><label for="hz" data-t="speed"></label><b class="mono" id="hzV"></b><input type="range" id="hz" min="60" max="180" step="10"></div>
+ <div class="sl"><label for="spH" data-t="setH"></label><b class="mono" id="spHV"></b><input type="range" id="spH" min="75" max="95" step="1"></div>
+ <div class="sl"><label for="sp" data-t="setp"></label><b class="mono" id="spV"></b><input type="range" id="sp" min="4" max="12" step="0.5"></div>
  <p class="small mute" style="margin:10px 0 0" data-t="tip"></p>
 </div></div>
 
 <div class="pn"><header><h2 data-t="hFault"></h2><span class="small mute" data-t="hFaultS"></span></header><div class="b tg">
- <button id="fMix" aria-pressed="false"><span data-t="fMix"></span><span></span></button>
- <button id="fHum" aria-pressed="false"><span data-t="fHum"></span><span></span></button>
- <button id="fBur" aria-pressed="false"><span data-t="fBur"></span><span></span></button>
- <button id="fFan" aria-pressed="false"><span data-t="fFan"></span><span></span></button>
- <button id="fDoor" aria-pressed="false"><span data-t="fDoor"></span><span></span></button>
+ <button id="fPump" aria-pressed="false"><span data-t="fPump"></span><span></span></button>
+ <button id="fSyr" aria-pressed="false"><span data-t="fSyr"></span><span></span></button>
+ <button id="fAgit" aria-pressed="false"><span data-t="fAgit"></span><span></span></button>
+ <button id="fSteam" aria-pressed="false"><span data-t="fSteam"></span><span></span></button>
+ <button id="fChill" aria-pressed="false"><span data-t="fChill"></span><span></span></button>
  <button id="fJam" aria-pressed="false"><span data-t="fJam"></span><span></span></button>
- <button id="fDef" aria-pressed="false"><span data-t="fDef"></span><span></span></button>
 </div></div>
 
 <div class="pn"><header><h2 data-t="hVals"></h2><span class="small mute mono" id="sent"></span></header><div class="b vals">
@@ -80,24 +79,24 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 <script>
 {
 const L={es:{title:'Panel del PLC simulado',intro:'Esta página hace el papel de los PLC de la planta. Deja esta pestaña abierta en tu PC: lo que cambies aquí se envía por internet y aparece en la pantalla de supervisión abierta en otro equipo.',
- hConv:'MANDO DE LA LÍNEA',hConvS:'En una máquina real, esto lo hace el operador en el tablero',run:'MARCHA',stop:'PARO',speed:'Velocidad de la línea (variador)',setH:'Consigna del horno',setp:'Consigna de aire del túnel',tip:'Prueba subir la velocidad a 60 Hz: el producto pasa menos tiempo en el túnel y la temperatura de salida supera el límite. O activa el atasco de la envasadora: toda la línea queda bloqueada.',
- hFault:'PROVOCAR FALLAS',hFaultS:'Para mostrar cómo llegan las alarmas',fMix:'Mezcladora: sobrecarga del motor',fHum:'Fermentación: humedad baja',fBur:'Horno: falla de llama zona 2',fFan:'Túnel: ventilador zona 2',fDoor:'Túnel: puerta abierta',fJam:'Envasadora: atasco',fDef:'Túnel: ciclo de deshielo',on:'ACTIVA',off:'normal',
- hVals:'LO QUE SE ESTÁ ENVIANDO',vH:'Horno Z1 / Z2 / Z3',vOut:'Salida del túnel',vConv:'Línea',vAl:'Alarmas activas',sentN:'mensajes enviados',
+ hConv:'MANDO DE LA PLANTA',hConvS:'En una planta real, esto lo hace el operador en el tablero',run:'MARCHA',stop:'PARO',speed:'Velocidad de la llenadora',setH:'Consigna de pasteurización',setp:'Consigna de enfriado',tip:'Lo que se ve más rápido: la falla de vapor (la temperatura cae y el producto se desvía) y el atasco de la llenadora. Con la llenadora a 180 bpm el tanque pulmón se va vaciando hasta dejarla en espera.',
+ hFault:'PROVOCAR FALLAS',hFaultS:'Para mostrar cómo llegan las alarmas',fPump:'P-101: bomba de agua, relé térmico',fSyr:'XV-102: válvula de jarabe no abre',fAgit:'M-201: agitador, sobrecarga',fSteam:'Falla de vapor al pasteurizador',fChill:'Falla de agua helada',fJam:'Llenadora: atasco de botellas',on:'ACTIVA',off:'normal',
+ hVals:'LO QUE SE ESTÁ ENVIANDO',vH:'Niveles T-101 / 102 / 201 / 401',vOut:'Pasteurización',vConv:'Llenadora',vAl:'Alarmas activas',sentN:'mensajes enviados',
  hConn:'CONEXIÓN',sala:'Código de sala',apply:'Aplicar',share:'Enlace de la pantalla para compartir:',note:'El servidor de prueba es público y no cifra el acceso: usa solo estos datos de demostración. Si cierras esta pestaña, la pantalla vuelve a su simulación local.',
  cOn:'ENVIANDO',cWait:'CONECTANDO',cOff:'SIN CONEXIÓN AL SERVIDOR',none:'ninguna'},
 ja:{title:'模擬PLCパネル',intro:'このページが工場のPLCの代わりをします。PCでこのタブを開いたままにしてください。ここで変更した内容がインターネット経由で送られ、別の端末の監視画面に表示されます。',
- hConv:'ライン操作',hConvS:'実機では、現場のオペレーターが操作盤で行います',run:'運転',stop:'停止',speed:'ライン速度（インバータ）',setH:'オーブン設定温度',setp:'トンネル庫内設定温度',tip:'速度を60 Hzに上げると、滞留時間が短くなり出口品温が上限を超えます。包装機の詰まりを入れると、ライン全体が止まります。',
- hFault:'異常を発生させる',hFaultS:'警報の伝わり方を見せるため',fMix:'ミキサー：モータ過負荷',fHum:'発酵室：湿度低下',fBur:'オーブン：ゾーン2 失火',fFan:'トンネル：ゾーン2 ファン',fDoor:'トンネル：点検扉 開',fJam:'包装機：製品詰まり',fDef:'トンネル：除霜運転',on:'発生中',off:'正常',
- hVals:'送信中のデータ',vH:'オーブン Z1 / Z2 / Z3',vOut:'トンネル出口',vConv:'ライン',vAl:'発生中の警報',sentN:'件 送信',
+ hConv:'工場操作',hConvS:'実際の工場では、オペレーターが操作盤で行います',run:'運転',stop:'停止',speed:'充填機速度',setH:'殺菌温度設定',setp:'冷却温度設定',tip:'すぐに変化が見えるのは、蒸気異常（温度が下がりダイバートします）と充填機の詰まりです。充填機を180 bpmにすると、バッファタンクが徐々に空になり充填機が待機になります。',
+ hFault:'異常を発生させる',hFaultS:'警報の伝わり方を見せるため',fPump:'P-101：水ポンプ サーマル',fSyr:'XV-102：シロップ弁 開かず',fAgit:'M-201：撹拌機 過負荷',fSteam:'殺菌機 蒸気異常',fChill:'冷水異常',fJam:'充填機：ボトル詰まり',on:'発生中',off:'正常',
+ hVals:'送信中のデータ',vH:'液位 T-101 / 102 / 201 / 401',vOut:'殺菌温度',vConv:'充填機',vAl:'発生中の警報',sentN:'件 送信',
  hConn:'接続',sala:'ルームコード',apply:'適用',share:'共有する監視画面のリンク：',note:'テスト用サーバは公開されています。このデモデータ以外は送らないでください。このタブを閉じると、監視画面はローカルシミュレーションに戻ります。',
  cOn:'送信中',cWait:'接続中',cOff:'サーバに接続できません',none:'なし'}};
 const $=id=>document.getElementById(id);
 let lang='es';try{lang=localStorage.getItem('tunel_lang')||((navigator.language||'').startsWith('ja')?'ja':'es')}catch(e){}
 const t=k=>L[lang][k]??k,sim=new PlantSim();let client=null,ok=false,sent=0,sala=demoSala(),cState='cWait';
-const FL=[['fMix','mixFault'],['fHum','humLow'],['fBur','burner'],['fFan','fanFault'],['fDoor','door'],['fJam','jam'],['fDef','defrost']];
-function ui(){$('bRun').setAttribute('aria-pressed',sim.run);$('bStop').setAttribute('aria-pressed',!sim.run);$('hz').value=sim.hz;$('hzV').textContent=sim.hz+' Hz';$('spH').value=sim.spH;$('spHV').textContent=sim.spH+' °C';$('sp').value=sim.spT;$('spV').textContent=sim.spT.toFixed(1)+' °C';
+const FL=['fPump','fSyr','fAgit','fSteam','fChill','fJam'].map(k=>[k,k]);
+function ui(){$('bRun').setAttribute('aria-pressed',sim.run);$('bStop').setAttribute('aria-pressed',!sim.run);$('hz').value=sim.bpm;$('hzV').textContent=sim.bpm+' bpm';$('spH').value=sim.spP;$('spHV').textContent=sim.spP+' °C';$('sp').value=sim.spC;$('spV').textContent=sim.spC.toFixed(1)+' °C';
  FL.forEach(([id,k])=>{const b=$(id);b.setAttribute('aria-pressed',sim[k]);b.lastElementChild.textContent=t(sim[k]?'on':'off')})}
-function vals(d){$('vH').textContent=d.proc.hor.z.join(' / ');$('vOut').textContent=d.proc.tun.tout.toFixed(1)+' °C';$('vConv').textContent=d.hz.toFixed(0)+' Hz · '+d.proc.env.ppm+'/min';
+function vals(d){const T=d.tags;$('vH').textContent=['LT-101','LT-102','LT-201','LT-401'].map(k=>Math.round(T[k])).join(' / ')+' %';$('vOut').textContent=T['TT-301'].toFixed(1)+' °C';$('vConv').textContent=T['ST-501']+' bpm';
  $('vAl').textContent=d.alarmas.length?d.alarmas.join(', '):t('none');$('sent').textContent=sent+' '+t('sentN')}
 function conn(s){cState=s;$('cLamp').className='lamp '+(s==='cOn'?'run':s==='cWait'?'wait':'alarm');$('cTxt').textContent=t(s)}
 function connect(){if(client){client.end(true);client=null}ok=false;conn('cWait');if(!window.mqtt){conn('cOff');return}
@@ -105,7 +104,7 @@ function connect(){if(client){client.end(true);client=null}ok=false;conn('cWait'
  client.on('connect',()=>{ok=true;conn('cOn')});client.on('reconnect',()=>{ok=false;conn('cWait')});client.on('close',()=>{ok=false});client.on('error',()=>{ok=false;conn('cOff')})}
 let n=0;setInterval(()=>{sim.step(3);const d=sim.snapshot();vals(d);if(++n%3===0&&ok&&client){client.publish(demoTopic(sala),JSON.stringify(d));sent++}},500);
 $('bRun').onclick=()=>{sim.run=true;ui()};$('bStop').onclick=()=>{sim.run=false;ui()};
-$('hz').oninput=e=>{sim.hz=+e.target.value;ui()};$('spH').oninput=e=>{sim.spH=+e.target.value;ui()};$('sp').oninput=e=>{sim.spT=+e.target.value;ui()};
+$('hz').oninput=e=>{sim.bpm=+e.target.value;ui()};$('spH').oninput=e=>{sim.spP=+e.target.value;ui()};$('sp').oninput=e=>{sim.spC=+e.target.value;ui()};
 FL.forEach(([id,k])=>$(id).onclick=()=>{sim[k]=!sim[k];ui()});
 function link(){const u=new URL('index.html',location.href);u.search='?sala='+encodeURIComponent(sala);u.hash='';$('viewLink').href=u.href;$('viewLink').textContent=u.href;$('salaIn').value=sala}
 $('connForm').addEventListener('submit',e=>{e.preventDefault();const s=$('salaIn').value.trim().replace(/[^a-zA-Z0-9_-]/g,'').slice(0,40);if(!s)return;sala=s;try{localStorage.setItem('tunel_sala',s)}catch(_){}link();connect()});
