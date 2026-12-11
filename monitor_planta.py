@@ -9,7 +9,7 @@ Se suscribe por MQTT al mismo topic que la pantalla web y muestra los tags en vi
 
 Salir: Ctrl+C
 """
-import argparse, json, os, sys, time, threading
+import argparse, json, os, socket, ssl, sys, time, threading, urllib.request
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
@@ -17,6 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--sala", default="tunel-demo-4821")
 ap.add_argument("--host", default="broker.hivemq.com")
 ap.add_argument("--port", type=int, default=8884)
+ap.add_argument("--proxy", default="", help="proxy HTTP de la empresa, host:puerto (si no se indica, se usa el de Windows)")
 ap.add_argument("--sin-tls", action="store_true", help="solo para pruebas con un broker local")
 a = ap.parse_args()
 TOPIC = f"demo-planta3/{a.sala}/estado"
@@ -38,7 +39,7 @@ lock = threading.Lock()
 
 def log(txt, col=GRY):
     S["log"].append(f"{GRY}{time.strftime('%H:%M:%S')}{R} {col}{txt}{R}")
-    del S["log"][:-6]
+    del S["log"][:-8]
 
 
 def bar(v, n=22, col=CYA):
@@ -107,7 +108,7 @@ def draw():
     p(f" {DIM}EVENTOS{R}")
     for l in S["log"]:
         p(" " + l)
-    for _ in range(6 - len(S["log"])):
+    for _ in range(8 - len(S["log"])):
         p()
     p(f"{GRY} Solo lectura · Ctrl+C para salir{R}")
     sys.stdout.write("".join(out))
@@ -158,8 +159,46 @@ if not a.sin_tls:
     cli.tls_set()
 cli.on_connect, cli.on_disconnect, cli.on_message = on_connect, on_disconnect, on_message
 cli.reconnect_delay_set(2, 20)
+cli.on_connect_fail = lambda c, ud: log("no se pudo abrir la conexion, reintentando...", YEL)
+
+
+def diagnostico():
+    """Prueba la salida a internet y decide si hay que pasar por el proxy. Deja el motivo a la vista."""
+    directo = False
+    try:
+        sk = socket.create_connection((a.host, a.port), timeout=5)
+        directo = True
+        log(f"salida directa a {a.host}:{a.port}: OK", GRN)
+        if not a.sin_tls:
+            try:
+                ssl.create_default_context().wrap_socket(sk, server_hostname=a.host).close()
+                log("certificado TLS: OK", GRN)
+            except Exception as e:
+                log(f"TLS rechazado: {e}"[:150], RED)
+        else:
+            sk.close()
+    except Exception as e:
+        log(f"salida directa bloqueada: {e}"[:150], YEL)
+    px = a.proxy
+    if not px and not directo:
+        g = urllib.request.getproxies()
+        px = (g.get("https") or g.get("http") or "").split("//")[-1].strip("/")
+    if px and (a.proxy or not directo):
+        try:
+            import socks
+        except ImportError:
+            log(f"hay proxy ({px}) pero falta un paquete:  py -m pip install pysocks", RED)
+            return
+        h, _, pt = px.rpartition(":")
+        cli.proxy_set(proxy_type=socks.HTTP, proxy_addr=h, proxy_port=int(pt or 8080))
+        log(f"usando el proxy {px}", CYA)
+    elif not directo:
+        log("Windows no tiene proxy manual configurado; prueba con --proxy host:puerto", RED)
+
+
 sys.stdout.write("\x1b[2J\x1b[?25l")
 log(f"conectando a {a.host}:{a.port} ...")
+diagnostico()
 try:
     cli.connect_async(a.host, a.port, keepalive=30)
     cli.loop_start()
