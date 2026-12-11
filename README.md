@@ -35,3 +35,12 @@ y el broker público por uno privado con usuario, contraseña y cifrado.
 
 - El broker de prueba es público: cualquiera que conozca el código de sala puede leer o enviar datos. Solo datos de demostración.
 - Es un sitio estático: sirve en GitHub Pages o Cloudflare Pages, sin compilación.
+
+## Monitor de consola (opcional)
+
+`monitor_planta.py` muestra la planta en vivo en una ventana de comandos, solo lectura.
+
+```
+pip install paho-mqtt
+python monitor_planta.py
+```
