@@ -13,8 +13,8 @@
    PICTURE: tanques en corte con el líquido subiendo y bajando, tuberías con flujo, bombas y válvulas con estado, botellas llenándose
    COLOUR and TYPE: fondo carbón y acero; el color lo ponen los fluidos (agua azul, jarabe ámbar, producto naranja) y los estados (verde, ámbar, rojo); IBM Plex Sans y Mono, Noto Sans JP
    LAYOUT: cabecera, alarma, pestañas y franja fija de mandos; cinco áreas en fila (PC), 3+2 (tablet) o columna (celular); KPIs con minitendencia y detalle debajo */
-:root{color-scheme:dark;--bg:#0d1217;--panel:#151c24;--panel2:#1c2530;--line:#2e3a48;--ink:#e1e8ef;--mute:#8696a8;--run:#2fd475;--wait:#f0b429;--alarm:#ff4d4f;--val:#56d4ea;--acc:#3f8fd6;
- --mimic:radial-gradient(130% 100% at 50% 0,#18212b,#0b1015);--vbx:#05080b;--tk0:#090e13;--pedge:#05080b;--hpbg:#2a3037;--hprun:#f2f5f8;--selbg:#22364a;--albg:#101820}
+:root{color-scheme:dark;--bg:#05070a;--panel:#0e1318;--panel2:#161c23;--line:#2a3541;--ink:#e1e8ef;--mute:#8696a8;--run:#2fd475;--wait:#f0b429;--alarm:#ff4d4f;--val:#56d4ea;--acc:#3f8fd6;
+ --mimic:#000;--vbx:#0a0e13;--tk0:#11171e;--pedge:#000;--hpbg:#2a3037;--hprun:#f2f5f8;--selbg:#22364a;--albg:#101820}
 :root[data-theme=light]{color-scheme:light;--bg:#e9edf1;--panel:#fff;--panel2:#f2f5f8;--line:#c9d1da;--ink:#16202b;--mute:#566472;--run:#17924f;--wait:#b07a00;--alarm:#d5282b;--val:#0a6c88;--acc:#1f6fc0;
  --mimic:radial-gradient(130% 100% at 50% 0,#fafbfc,#dfe5eb);--vbx:#fff;--tk0:#e3e8ed;--pedge:#44505c;--hpbg:#d3d8dd;--hprun:#18222c;--selbg:#d6e6f7;--albg:#f2f5f8}
 *{box-sizing:border-box;min-width:0}
@@ -123,11 +123,6 @@ main{padding:10px max(1.5vw,10px) 14px;max-width:1600px;margin:0 auto}
 .mm .bf{transform-origin:0 196px;animation:bfk var(--dur) linear infinite}@keyframes bfk{0%,32%{transform:scaleY(0)}66%,100%{transform:scaleY(1)}}
 .mm .cap{fill:#d94a4a;animation:cpk var(--dur) linear infinite}@keyframes cpk{0%,79%{opacity:0}80%,100%{opacity:1}}
 .mm .strm{stroke:#f2a93a;stroke-width:2;stroke-dasharray:4 3;opacity:0}.flow.mv .strm{opacity:1;animation:pfl .3s linear infinite}
-[data-design=hp] .flow{background:var(--hpbg)}
-[data-design=hp] .mm .p1,[data-design=hp] .mm .lq,[data-design=hp] .mm .p,[data-design=hp] .mm .strm,[data-design=hp] .mm .bowl{filter:saturate(.45)}
-[data-design=hp] .mm .pm.run .pmc{stroke:var(--hprun)}[data-design=hp] .mm .vl.run path,[data-design=hp] .mm .mt.run circle{fill:var(--hprun)}
-[data-design=hp] .mm .vv{fill:var(--val)}[data-design=hp] .mm .vv.bad{fill:var(--alarm)}[data-design=hp] .mm .pf.on{opacity:.55}
-[data-design=hp] .area .pill.run{background:#56626f}
 #dash{display:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;padding:10px;background:var(--bg)}
 [data-design=dash] #flow{display:none}[data-design=dash] #dash{display:grid}
 .dc{background:var(--panel);border:1.5px solid var(--line);border-radius:4px;cursor:pointer;align-self:start}
@@ -151,7 +146,7 @@ tr.act td{color:var(--alarm)}tr.act td:nth-child(3){color:var(--alarm);font-weig
 </style>
 <section class="view" data-view="general">
  <div class="pn">
-  <header><h2 data-t="mimic"></h2><span class="lang dsg"><span class="small mute" data-t="dsL"></span><button data-ds="proc" data-t="dsProc"></button><button data-ds="hp" data-t="dsHp"></button><button data-ds="dash" data-t="dsDash"></button></span></header>
+  <header><h2 data-t="mimic"></h2><span class="lang dsg"><span class="small mute" data-t="dsL"></span><button data-ds="proc" data-t="dsProc"></button><button data-ds="dash" data-t="dsDash"></button></span></header>
   <div class="flow" id="flow"></div>
   <div id="dash"></div>
  </div>
@@ -418,7 +413,7 @@ $('plcLink').href='plc.html?sala='+encodeURIComponent(sala);
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-lang]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
  document.title=lang==='ja'?'飲料工場 遠隔監視':'Planta en vivo';buildDash();const m=mode;mode='';setMode(m||'sim');last&&render(last)}
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('tunel_lang',lang)}catch(_){}applyLang()});
-try{theme=localStorage.getItem('tunel_theme')==='light'?'light':'dark';const ds=localStorage.getItem('tunel_design');if(['proc','hp','dash'].includes(ds))design=ds}catch(_){}
+try{theme=localStorage.getItem('tunel_theme')==='light'?'light':'dark';const ds=localStorage.getItem('tunel_design');if(['proc','dash'].includes(ds))design=ds}catch(_){}
 function applyLook(){const r=document.documentElement;r.dataset.theme=theme;r.dataset.design=design;Q('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===theme));Q('[data-ds]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ds===design));last&&render(last)}
 Q('[data-th]').forEach(b=>b.onclick=()=>{theme=b.dataset.th;try{localStorage.setItem('tunel_theme',theme)}catch(_){}applyLook()});
 Q('[data-ds]').forEach(b=>b.onclick=()=>{design=b.dataset.ds;try{localStorage.setItem('tunel_design',design)}catch(_){}applyLook()});
