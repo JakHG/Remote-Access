@@ -124,9 +124,9 @@ main{padding:10px max(1.5vw,10px) 14px;max-width:1600px;margin:0 auto}
 .mm .cap{fill:#d94a4a;animation:cpk var(--dur) linear infinite}@keyframes cpk{0%,79%{opacity:0}80%,100%{opacity:1}}
 .mm .strm{stroke:#f2a93a;stroke-width:2;stroke-dasharray:4 3;opacity:0}.flow.mv .strm{opacity:1;animation:pfl .3s linear infinite}
 [data-design=hp] .flow{background:var(--hpbg)}
-[data-design=hp] .mm .p1,[data-design=hp] .mm .lq,[data-design=hp] .mm .p,[data-design=hp] .mm .strm,[data-design=hp] .mm .bowl{filter:grayscale(1)}
+[data-design=hp] .mm .p1,[data-design=hp] .mm .lq,[data-design=hp] .mm .p,[data-design=hp] .mm .strm,[data-design=hp] .mm .bowl{filter:saturate(.45)}
 [data-design=hp] .mm .pm.run .pmc{stroke:var(--hprun)}[data-design=hp] .mm .vl.run path,[data-design=hp] .mm .mt.run circle{fill:var(--hprun)}
-[data-design=hp] .mm .vv{fill:var(--ink)}[data-design=hp] .mm .vv.bad{fill:var(--alarm)}[data-design=hp] .mm .pf.on{opacity:.55}
+[data-design=hp] .mm .vv{fill:var(--val)}[data-design=hp] .mm .vv.bad{fill:var(--alarm)}[data-design=hp] .mm .pf.on{opacity:.55}
 [data-design=hp] .area .pill.run{background:#56626f}
 #dash{display:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;padding:10px;background:var(--bg)}
 [data-design=dash] #flow{display:none}[data-design=dash] #dash{display:grid}
@@ -215,7 +215,7 @@ tr.act td{color:var(--alarm)}tr.act td:nth-child(3){color:var(--alarm);font-weig
 <script>
 {
 const L={es:{title:'PLANTA DE BEBIDAS · LÍNEA 1 · SUPERVISIÓN REMOTA',readonly:'Solo lectura',navGen:'Planta',navTr:'Tendencias',navAl:'Alarmas',navSys:'Cómo funciona',
- thDark:'Oscuro',thLight:'Claro',dsL:'Diseño:',dsProc:'Proceso',dsHp:'Alto rendimiento',dsDash:'Tablero',mimic:'VISTA GENERAL DE PROCESO',mimicHint:'Toca un área para ver su detalle',
+ thDark:'Oscuro',thLight:'Claro',dsL:'Diseño:',dsProc:'Proceso',dsHp:'Sobrio',dsDash:'Tablero',mimic:'VISTA GENERAL DE PROCESO',mimicHint:'Toca un área para ver su detalle',
  a0:'Materias primas',a1:'Mezcla',a2:'Pasteurización',a3:'Tanque pulmón',a4:'Llenado',RUN:'MARCHA',WAIT:'ESPERA',FAULT:'FALLA',STOP:'PARO',
  lWater:'AGUA TRATADA',lSyrup:'JARABE',lSteam:'VAPOR',lCw:'AGUA HELADA',lHold:'RETENCIÓN',lPal:'A PALETIZADO →',lCap:'TAPADORA',lFill:'LLENADORA',
  batch:'LOTE',ph_fill:'LLENANDO',ph_mix:'MEZCLANDO',ph_xfer:'TRANSFIRIENDO',ph_stop:'DETENIDO',
@@ -235,7 +235,7 @@ const L={es:{title:'PLANTA DE BEBIDAS · LÍNEA 1 · SUPERVISIÓN REMOTA',readon
  lastUpd:'Última actualización:',demoData:'Datos de demostración',srcLive:'Fuente: PLC simulado, por internet',srcSim:'Fuente: simulación local',
  al101:'P-101 · Bomba de agua: relé térmico',al102:'XV-102 · Válvula de jarabe no abre',al103:'T-102 · Nivel bajo de jarabe',al201:'M-201 · Agitador: sobrecarga',al301:'TT-301 · Temperatura de pasteurización baja, desvío activo',al302:'TT-302 · Temperatura de salida alta',al401:'T-401 · Nivel bajo, llenadora en espera',al501:'M-501 · Llenadora: atasco de botellas'},
 ja:{title:'飲料工場 · ライン1 · 遠隔監視',readonly:'閲覧のみ',navGen:'工場全体',navTr:'トレンド',navAl:'警報',navSys:'しくみ',
- thDark:'ダーク',thLight:'ライト',dsL:'デザイン：',dsProc:'プロセス',dsHp:'高性能HMI',dsDash:'ダッシュボード',mimic:'プロセス全体図',mimicHint:'エリアをタップすると詳細を表示します',
+ thDark:'ダーク',thLight:'ライト',dsL:'デザイン：',dsProc:'プロセス',dsHp:'落ち着いた配色',dsDash:'ダッシュボード',mimic:'プロセス全体図',mimicHint:'エリアをタップすると詳細を表示します',
  a0:'原料',a1:'調合',a2:'殺菌',a3:'バッファタンク',a4:'充填',RUN:'運転',WAIT:'待機',FAULT:'異常',STOP:'停止',
  lWater:'処理水',lSyrup:'シロップ',lSteam:'蒸気',lCw:'冷水',lHold:'保持管',lPal:'パレタイザへ →',lCap:'キャッパー',lFill:'充填機',
  batch:'バッチ',ph_fill:'投入中',ph_mix:'撹拌中',ph_xfer:'移送中',ph_stop:'停止',
