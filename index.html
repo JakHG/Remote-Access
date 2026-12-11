@@ -64,6 +64,8 @@ main{padding:10px max(1.5vw,10px) 14px;max-width:1500px;margin:0 auto}
 </div>
 <div class="abar" id="abar"><b>●</b><span id="abarTxt"></span></div>
 <nav class="nav"><a href="#general" data-t="navGen"></a><a href="#tendencias" data-t="navTr"></a><a href="#alarmas" data-t="navAl"></a><a href="#sistema" data-t="navSys"></a></nav>
+<div class="cmd" id="cmd"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <main>
 
 <style>
@@ -113,6 +115,17 @@ main{padding:10px max(1.5vw,10px) 14px;max-width:1500px;margin:0 auto}
 .mm .door{fill:#56626f;stroke:#93a3b5}.mm .door.open{fill:var(--alarm);animation:bl 1s steps(2) infinite}
 .mm .arch{fill:none;stroke:#93a3b5;stroke-width:5}
 .mm .jaw.on{animation:jw .5s ease-in-out infinite alternate}@keyframes jw{to{transform:translateY(8px)}}
+.cmd{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px max(1.5vw,10px);background:#0d1217;border-bottom:1px solid var(--line)}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:4px 8px;display:grid}
+.chip span{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip b{font:600 15px "IBM Plex Mono","Noto Sans JP",monospace;color:var(--val);white-space:nowrap}
+.chip.fl{animation:cf 4s ease-out}@keyframes cf{0%,70%{background:#f0b429;border-color:#f0b429}}
+.chip.fl span,.chip.fl b{animation:ct 4s ease-out}@keyframes ct{0%,70%{color:#111}}
+.area.chg{animation:ac 4s ease-out}@keyframes ac{0%,75%{box-shadow:inset 0 0 0 3px #f0b429}}
+.toasts{position:fixed;left:10px;right:10px;bottom:12px;z-index:9;display:grid;gap:6px;justify-items:center;pointer-events:none}
+.toast{background:#f0b429;color:#111;font-weight:600;padding:10px 16px;border-radius:6px;box-shadow:0 4px 18px #000a;max-width:560px;font-size:15px;animation:ti .25s ease-out}
+.toast small{display:block;font-size:11.5px;letter-spacing:.06em;opacity:.8}.toast.al{background:var(--alarm);color:#fff}.toast.ok{background:#1e9a55;color:#fff}
+@keyframes ti{from{transform:translateY(20px);opacity:0}}
 .spk{display:block;width:100%;height:32px;margin-top:6px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;margin-top:10px}
 .kpi .v{font-size:clamp(24px,2.8vw,34px);font-weight:600;line-height:1.1;color:var(--val)}.kpi .v.bad{color:var(--alarm)}
@@ -188,7 +201,7 @@ tr.act td{color:#ffb3b4}tr.act td:nth-child(3){color:var(--alarm);font-weight:60
 {
 const L={es:{title:'PLANTA DE PANIFICACIÓN · LÍNEA 1 · SUPERVISIÓN REMOTA',readonly:'Solo lectura',navGen:'Planta',navTr:'Tendencias',navAl:'Alarmas',navSys:'Cómo funciona',
  mimic:'VISTA GENERAL DE PLANTA',mimicHint:'Toca un área para ver su detalle',
- lSilo:'HARINA',lDiv:'DIVISORA',lSteam:'VAPOR',lGas:'GAS',lExh:'EXTR.',lCond:'COND.',lFp:'FLOW-PACK',lCase:'ENCAJ.',lMd:'DET. METAL',kDough:'MASA',kOut:'SALIDA',kRate:'RITMO',kBox:'CAJAS',kFilm:'FILM',kRej:'RECHAZOS',mez:'Mezclado',fer:'Fermentación',hor:'Horneado',tun:'Enfriamiento',env:'Envasado',RUN:'MARCHA',WAIT:'ESPERA',FAULT:'FALLA',
+ chg:'CAMBIO RECIBIDO DESDE EL PLC',cLine:'Línea',cSpeed:'Velocidad',cSpH:'SP horno',cSpT:'SP túnel',STOP:'PARO',lSilo:'HARINA',lDiv:'DIVISORA',lSteam:'VAPOR',lGas:'GAS',lExh:'EXTR.',lCond:'COND.',lFp:'FLOW-PACK',lCase:'ENCAJ.',lMd:'DET. METAL',kDough:'MASA',kOut:'SALIDA',kRate:'RITMO',kBox:'CAJAS',kFilm:'FILM',kRej:'RECHAZOS',mez:'Mezclado',fer:'Fermentación',hor:'Horneado',tun:'Enfriamiento',env:'Envasado',RUN:'MARCHA',WAIT:'ESPERA',FAULT:'FALLA',
  rpm:'Velocidad',tm:'Temp. masa',lote:'Lote',prog:'Avance del lote',kg:'Carga',
  ft:'Temperatura',hr:'Humedad',fmin:'Tiempo de proceso',spt:'Consigna temp.',sphr:'Consigna humedad',
  zs:'Zonas 1-3',hz1:'Zona 1',hz2:'Zona 2',hz3:'Zona 3',sp:'Consigna',gas:'Consumo de gas',burn:'Quemadores',
@@ -207,7 +220,7 @@ const L={es:{title:'PLANTA DE PANIFICACIÓN · LÍNEA 1 · SUPERVISIÓN REMOTA',
  a101:'Mezcladora · Sobrecarga del motor (relé térmico)',a201:'Fermentación · Humedad baja',a301:'Horno · Falla de llama, quemador zona 2',a302:'Horno · Temperatura baja en zona 2',a401:'Túnel · Ventilador zona 2: relé térmico',a402:'Túnel · Puerta de inspección abierta',a403:'Túnel · Temperatura de producto a la salida sobre el límite',a501:'Envasadora · Atasco de producto, línea bloqueada',a601:'Túnel · Deshielo en curso (aviso)'},
 ja:{title:'製パン工場 · ライン1 · 遠隔監視',readonly:'閲覧のみ',navGen:'工場全体',navTr:'トレンド',navAl:'警報',navSys:'しくみ',
  mimic:'工場全体図',mimicHint:'工程をタップすると詳細を表示します',
- lSilo:'小麦粉',lDiv:'分割機',lSteam:'蒸気',lGas:'ガス',lExh:'排気',lCond:'凝縮器',lFp:'包装機',lCase:'箱詰',lMd:'金属検出',kDough:'生地',kOut:'出口',kRate:'能力',kBox:'箱数',kFilm:'フィルム',kRej:'不良',mez:'ミキシング',fer:'発酵',hor:'焼成',tun:'冷却',env:'包装',RUN:'運転',WAIT:'待機',FAULT:'異常',
+ chg:'PLCから変更を受信',cLine:'ライン',cSpeed:'速度',cSpH:'オーブン設定',cSpT:'トンネル設定',STOP:'停止',lSilo:'小麦粉',lDiv:'分割機',lSteam:'蒸気',lGas:'ガス',lExh:'排気',lCond:'凝縮器',lFp:'包装機',lCase:'箱詰',lMd:'金属検出',kDough:'生地',kOut:'出口',kRate:'能力',kBox:'箱数',kFilm:'フィルム',kRej:'不良',mez:'ミキシング',fer:'発酵',hor:'焼成',tun:'冷却',env:'包装',RUN:'運転',WAIT:'待機',FAULT:'異常',
  rpm:'回転数',tm:'生地温度',lote:'バッチ',prog:'バッチ進捗',kg:'仕込量',
  ft:'温度',hr:'湿度',fmin:'工程時間',spt:'温度設定',sphr:'湿度設定',
  zs:'ゾーン1-3',hz1:'ゾーン1',hz2:'ゾーン2',hz3:'ゾーン3',sp:'設定値',gas:'ガス使用量',burn:'バーナー',
@@ -277,6 +290,22 @@ const SC={
   <rect class="eqd jaw" id="jaw" x="140" y="157" width="8" height="8"/><path class="arch" d="M20 186V146h26v40"/>
   <rect class="eq" x="208" y="138" width="40" height="52" rx="3"/>${lb(224,132,'lCase')}${vb(8,216,'vRech','QT-501',54,'kRej')}`};
 const KEYS=['mez','fer','hor','tun','env'];let sel='tun';
+/* ---------- cambios que llegan desde el PLC: franja fija de mandos, aviso grande y resalte del área ---------- */
+$('cmd').innerHTML=[['run','cLine'],['hz','cSpeed'],['sph','cSpH'],['spt','cSpT']].map(([k,l])=>`<div class="chip" id="ch_${k}"><span data-t="${l}"></span><b></b></div>`).join('');
+let prevC=null;const chgT={},AK=x=>x>=600?'tun':KEYS[Math.min(4,Math.floor(x/100)-1)];
+function toast(txt,cls=''){const e=document.createElement('div');e.className='toast '+cls;e.innerHTML=`<small>${esc(t('chg'))}</small>${esc(txt)}`;const b=$('toasts');b.appendChild(e);while(b.children.length>3)b.firstChild.remove();setTimeout(()=>e.remove(),6000)}
+function mark(k){chgT[k]=Date.now()+4000;if(innerWidth<=700&&document.querySelector('.view.on')?.dataset.view==='general')cards[k].scrollIntoView({block:'center',behavior:'smooth'})}
+function flash(k){const e=$('ch_'+k);e.classList.remove('fl');void e.offsetWidth;e.classList.add('fl')}
+function changes(d){const c={run:d.run,hz:d.hz,sph:d.proc.hor.sp,spt:d.proc.tun.sp,al:(d.alarmas||[]).slice()},set=(k,v)=>$('ch_'+k).lastChild.textContent=v;
+ set('run',t(c.run?'RUN':'STOP'));set('hz',nf(c.hz,0)+' Hz');set('sph',c.sph+' °C');set('spt',nf(c.spt)+' °C');
+ if(prevC&&mode==='live'){
+  if(c.run!==prevC.run){toast(`${t('cLine')}: ${t(c.run?'RUN':'STOP')}`);flash('run')}
+  if(c.hz!==prevC.hz){toast(`${t('cSpeed')}: ${nf(prevC.hz,0)} → ${nf(c.hz,0)} Hz`);flash('hz')}
+  if(c.sph!==prevC.sph){toast(`${t('cSpH')}: ${prevC.sph} → ${c.sph} °C`);flash('sph');mark('hor')}
+  if(c.spt!==prevC.spt){toast(`${t('cSpT')}: ${nf(prevC.spt)} → ${nf(c.spt)} °C`);flash('spt');mark('tun')}
+  c.al.filter(x=>!prevC.al.includes(x)).forEach(x=>{toast(t('a'+x),x<600?'al':'');mark(AK(x))});
+  prevC.al.filter(x=>!c.al.includes(x)).forEach(x=>{toast(t('cleared')+' · '+t('a'+x),'ok');mark(AK(x))})}
+ prevC=c}
 $('flow').innerHTML=`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="gM" x1="0" x2="1"><stop offset="0" stop-color="#3a4654"/><stop offset=".45" stop-color="#6b7a8b"/><stop offset="1" stop-color="#2f3944"/></linearGradient>
  <clipPath id="c1"><rect x="190" y="150" width="60" height="30"/></clipPath><clipPath id="c5a"><rect x="-10" y="150" width="154" height="30"/></clipPath><clipPath id="c5b"><rect x="144" y="150" width="110" height="30"/></clipPath></defs></svg>`
  +KEYS.map((k,i)=>`<div class="area" id="a-${k}" data-k="${k}" tabindex="0" role="button"><div class="ah"><span><small>${(i+1)*100}</small><span data-t="${k}"></span></span><span class="pill"></span></div>
@@ -286,7 +315,7 @@ const pick=e=>{const c=e.target.closest('.area');if(c){sel=c.dataset.k;last&&ren
 $('flow').addEventListener('click',pick);$('flow').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
 const V=(id,v,bad)=>{const e=$(id);e.textContent=v;e.setAttribute('class','vv'+(bad?' bad':''))},C=(id,c,on)=>$(id).classList.toggle(c,!!on),M=(id,on,flt)=>$(id).setAttribute('class','mot'+(flt?' flt':on?' on':''));
 function drawFlow(d){const p=d.proc,f=$('flow');f.style.setProperty('--dur',(d.hz>0?180/d.hz:6).toFixed(2)+'s');f.classList.toggle('mv',!!d.mueve);
- KEYS.forEach(k=>{const c=cards[k],s=p[k].st;c.className='area '+s+(k===sel?' sel':'');c.querySelector('.pill').textContent=t(s==='alarm'?'FAULT':s==='run'?'RUN':'WAIT')});
+ KEYS.forEach(k=>{const c=cards[k],s=p[k].st;c.className='area '+s+(k===sel?' sel':'')+(Date.now()<(chgT[k]||0)?' chg':'');c.querySelector('.pill').textContent=t(s==='alarm'?'FAULT':s==='run'?'RUN':'WAIT')});
  links.forEach(l=>l.className='link'+(d.mueve?' run':''));
  const m=p.mez,mx=m.st==='run',sl=(m.silo??68)/100;
  V('vSilo',Math.round(sl*100)+' %');V('vRpm',m.rpm+' rpm');V('vAmp',nf(m.amp??0)+' A',m.st==='alarm');V('vTm',nf(m.tm)+' °C');
@@ -340,12 +369,12 @@ function drawAl(d){const now=Date.now(),codes=d.alarmas||[];
  $('alS').innerHTML=alog.slice(0,5).map(r).join('')||none;$('alF').innerHTML=alog.slice(0,100).map(r).join('')||none;$('alCount').textContent=alog.length+' '+t('events');
  const act=codes.filter(c=>c<600);$('abar').className='abar'+(act.length?' on':'');$('abarTxt').textContent=act.length?t('alarm')+' · '+act.map(c=>t('a'+c)).join(' / '):t('noActive')}
 let last=null;
-function render(d){last=d;drawFlow(d);drawFace(d);drawKpi(d);drawAl(d);$('fUpd').textContent=fmt(d.ts||Date.now());
+function render(d){last=d;changes(d);drawFlow(d);drawFace(d);drawKpi(d);drawAl(d);$('fUpd').textContent=fmt(d.ts||Date.now());
  if(Date.now()-lastPush>1400){lastPush=Date.now();hH.push(d.proc.hor.z.slice());hT.push([...d.proc.tun.z,d.proc.tun.tout]);hK.push([d.serv.pzh,d.proc.hor.z[1],d.proc.tun.tout,d.serv.kw,d.serv.aire]);if(hH.length>150){hH.shift();hT.shift();hK.shift()}drawTr();sparks()}}
 
 /* ---------- datos: en vivo por MQTT, o simulación local si no llega nada ---------- */
 const sim=new PlantSim();let lastRx=0,client=null,sala=demoSala(),mode='';
-function setMode(m){if(m===mode)return;mode=m;$('srcLamp').className='lamp '+(m==='live'?'run':'wait');$('srcTxt').textContent=t(m==='live'?'live':'sim');$('fSrc').textContent=t(m==='live'?'srcLive':'srcSim')}
+function setMode(m){if(m===mode)return;mode=m;prevC=null;$('srcLamp').className='lamp '+(m==='live'?'run':'wait');$('srcTxt').textContent=t(m==='live'?'live':'sim');$('fSrc').textContent=t(m==='live'?'srcLive':'srcSim')}
 const num=x=>typeof x==='number'&&isFinite(x),S=['run','wait','alarm'];
 function valid(d){try{const p=d.proc;return d.v===2&&num(d.hz)&&num(d.serv.kw)&&num(d.serv.aire)&&num(d.serv.pzh)&&Array.isArray(d.alarmas)&&d.alarmas.every(num)&&KEYS.every(k=>S.includes(p[k].st))
  &&[p.mez.rpm,p.mez.tm,p.mez.lote,p.mez.prog,p.mez.kg,p.fer.t,p.fer.hr,p.fer.spt,p.fer.sphr,p.fer.min,p.hor.sp,p.hor.gas,p.tun.sp,p.tun.tin,p.tun.tout,p.tun.lim,p.tun.mmin,p.tun.res,p.env.ppm,p.env.cajas,p.env.rech,p.env.film].every(num)
